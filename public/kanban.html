@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PAMEX · Kanban</title>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <header class="barra">
+    <div class="marca-mini"><span class="marca-logo">PX</span> PAMEX</div>
+    <nav class="pestanas">
+      <button class="pestana activa" data-vista="tablero">Tablero</button>
+      <button class="pestana" data-vista="saldos">Saldos OV / OFC</button>
+      <a class="pestana" href="usuarios.html" data-solo-admin hidden>Usuarios</a>
+    </nav>
+    <div class="barra-derecha">
+      <span id="usuario" class="usuario"></span>
+      <button class="btn btn-sutil" onclick="Pamex.salir()">Salir</button>
+    </div>
+  </header>
+
+  <div id="aviso" class="aviso" hidden></div>
+
+  <main>
+    <section id="vista-tablero">
+      <div class="filtros">
+        <input type="search" id="buscar" placeholder="Buscar lote, OV, OFC o artículo…">
+        <select id="filtro-pais"><option value="">Todos los países</option><option>GT</option><option>SV</option><option>HN</option></select>
+        <select id="filtro-semaforo">
+          <option value="">Todos los semáforos</option>
+          <option value="1">OK</option><option value="2">Alerta</option><option value="3">Error</option><option value="0">Sin validar</option>
+        </select>
+        <label class="check"><input type="checkbox" id="ocultar-completados"> Ocultar completados</label>
+        <button class="btn" id="btn-actualizar">Actualizar</button>
+        <span id="actualizado" class="actualizado"></span>
+      </div>
+      <div class="tablero" id="tablero">
+        <div class="columna" data-estado="1"><h2><span class="punto e1"></span>Pendiente <small>espera aprobación</small><span class="cuenta" id="c1">0</span></h2><div class="tarjetas" id="col-1"></div></div>
+        <div class="columna" data-estado="2"><h2><span class="punto e2"></span>Factura GB <small>falta la OC</small><span class="cuenta" id="c2">0</span></h2><div class="tarjetas" id="col-2"></div></div>
+        <div class="columna" data-estado="3"><h2><span class="punto e3"></span>OC destino <small>por cerrar</small><span class="cuenta" id="c3">0</span></h2><div class="tarjetas" id="col-3"></div></div>
+        <div class="columna" data-estado="4"><h2><span class="punto e4"></span>Completado<span class="cuenta" id="c4">0</span></h2><div class="tarjetas" id="col-4"></div></div>
+      </div>
+    </section>
+
+    <section id="vista-saldos" hidden>
+      <div class="filtros">
+        <input type="search" id="buscar-saldo" placeholder="Buscar OV, OFC o artículo…">
+        <select id="filtro-tipo"><option value="">OV y OFC</option><option value="OV">Solo OV (GB)</option><option value="OFC">Solo OFC (destino)</option></select>
+        <label class="check"><input type="checkbox" id="solo-alertas"> Solo con alerta</label>
+        <button class="btn" id="btn-actualizar-saldos">Actualizar</button>
+      </div>
+      <p class="nota">Saldo en SAP según la última lectura del robot. «En cola» = líneas cargadas que aún no tienen su documento. Si el saldo después de la cola es negativo, dos o más lotes compiten por el mismo saldo.</p>
+      <div class="tabla-envoltura">
+        <table class="tabla" id="tabla-saldos">
+          <thead><tr><th>Tipo</th><th>Empresa</th><th>Documento</th><th>Artículo</th><th class="n">Pedido</th><th class="n">Saldo SAP</th><th class="n">Tomado PAMEX</th><th class="n">En cola</th><th class="n">Saldo tras cola</th><th>Lotes</th><th>Alerta</th><th>Leído</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="detalle" class="detalle">
+    <div class="detalle-cabeza">
+      <div>
+        <h2 id="det-titulo"></h2>
+        <div id="det-sub" class="det-sub"></div>
+      </div>
+      <button class="btn btn-sutil" onclick="document.getElementById('detalle').close()">Cerrar</button>
+    </div>
+    <div id="det-resumen" class="det-resumen"></div>
+    <div id="det-acciones" class="det-acciones"></div>
+    <div class="tabla-envoltura">
+      <table class="tabla">
+        <thead><tr><th>Fila</th><th>OV GB</th><th>Artículo</th><th class="n">Cantidad</th><th>OFC destino</th><th>Estado</th><th>Semáforo</th><th>Factura</th><th>OC</th><th>Validación / error</th></tr></thead>
+        <tbody id="det-lineas"></tbody>
+      </table>
+    </div>
+  </dialog>
+
+  <script src="supabase.min.js"></script>
+  <script src="config.js"></script>
+  <script src="comun.js"></script>
+  <script src="kanban.js"></script>
+</body>
+</html>
