@@ -10,6 +10,7 @@ Lee la tabla de control en **Supabase** (esquema `pamex`) y permite **aprobar** 
 |---|---|---|
 | `index.html` | Inicio de sesión (correo y contraseña de Supabase; solo usuarios invitados) | Todos |
 | `kanban.html` · Tablero | Columnas **Pendiente → Factura GB → OC destino → Completado**; una tarjeta por lote con semáforo, aprobación, documentos y último error. Detalle con las líneas del CSV, la validación y los errores | lector, aprobador, admin |
+| `kanban.html` · Cargas | **Subir plantilla** (CSV con `;` o `,`): vista previa por lote y envío con `pamex.registrar_carga`. Lista de cargas con su estado (Recibida → Procesando → Cargada / Parcial / Rechazada) y el mensaje del robot por fila. Descarga de la plantilla vacía | lector (ver), aprobador y admin (subir y borrar) |
 | `kanban.html` · Saldos | Vista `v_saldos`: pedido, saldo en SAP, tomado por PAMEX, en cola y alerta, por OV y OFC | lector, aprobador, admin |
 | `usuarios.html` | Asignar o quitar roles del módulo | admin |
 
@@ -18,9 +19,11 @@ Lee la tabla de control en **Supabase** (esquema `pamex`) y permite **aprobar** 
 | Ver tablero, detalle y saldos | Sí | Sí | Sí |
 | Aprobar un lote (`pamex.aprobar_lote`) | No | Sí | Sí |
 | Eliminar un lote no aprobado (`pamex.eliminar_lote`) | No | Sí | Sí |
+| Subir plantilla (`pamex.registrar_carga`) y borrar una carga Recibida o Rechazada (`pamex.eliminar_carga`) | No | Sí | Sí |
+| Reabrir una carga trabada en Procesando más de 15 min (`pamex.reabrir_carga`) | No | No | Sí |
 | Gestionar usuarios (`pamex.asignar_rol`, `pamex.desactivar_usuario`) | No | No | Sí |
 
-La carga del CSV **no** se hace desde aquí: mientras el canal siga pendiente, la hace el robot (`PAMEX_Cargar`).
+**Carga del CSV** (acordado con Pedro Pablo el 2026-12-08): el navegador solo separa el CSV en filas y las guarda tal como vienen en `pamex.carga_filas` (staging). El robot `PAMEX_Cargar` (disparador cada 5 minutos en Orchestrator) las valida contra SAP con las mismas reglas de siempre y pasa los lotes correctos al tablero en Pendiente. Requiere `Supabase/06_carga_csv.sql`.
 
 ## Seguridad
 
@@ -52,7 +55,9 @@ Cualquier servidor estático sobre la carpeta `public`, por ejemplo `npx serve p
 
 ```
 public/index.html      inicio de sesión
-public/kanban.html     tablero, detalle y saldos (kanban.js)
+public/kanban.html     tablero, detalle, cargas y saldos (kanban.js, cargas.js)
+public/cargas.js      subir plantilla, vista previa y lista de cargas
+public/PlantillaPAMEX.csv plantilla vacía para descargar
 public/usuarios.html   roles del módulo (usuarios.js)
 public/comun.js        sesión, rol, avisos y utilidades
 public/config.js       URL de Supabase y clave publishable

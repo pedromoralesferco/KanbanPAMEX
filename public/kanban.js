@@ -164,7 +164,9 @@ function cambiarVista(v) {
   document.querySelectorAll('.pestana[data-vista]').forEach(b => b.classList.toggle('activa', b.dataset.vista === v));
   document.getElementById('vista-tablero').hidden = v !== 'tablero';
   document.getElementById('vista-saldos').hidden = v !== 'saldos';
+  document.getElementById('vista-cargas').hidden = v !== 'cargas';
   if (v === 'saldos') cargarSaldos();
+  if (v === 'cargas') Cargas.cargar();
 }
 
 (async () => {
@@ -175,7 +177,11 @@ function cambiarVista(v) {
   ['buscar-saldo', 'filtro-tipo', 'solo-alertas'].forEach(id => document.getElementById(id).addEventListener('input', pintarSaldos));
   document.getElementById('btn-actualizar').addEventListener('click', cargarLotes);
   document.getElementById('btn-actualizar-saldos').addEventListener('click', cargarSaldos);
+  Cargas.iniciar();
   await cargarLotes();
-  temporizador = setInterval(() => { if (!document.hidden && !document.getElementById('detalle').open) cargarLotes(); }, (window.PAMEX_CONFIG.refrescoSegundos || 60) * 1000);
+  temporizador = setInterval(() => {
+    if (document.hidden || document.getElementById('detalle').open || Cargas.abierto()) return;
+    if (!document.getElementById('vista-cargas').hidden) Cargas.cargar(); else cargarLotes();
+  }, (window.PAMEX_CONFIG.refrescoSegundos || 60) * 1000);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') window.location.replace('index.html'); });
 })();

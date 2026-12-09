@@ -11,6 +11,7 @@
     <div class="marca-mini"><span class="marca-logo">PX</span> PAMEX</div>
     <nav class="pestanas">
       <button class="pestana activa" data-vista="tablero">Tablero</button>
+      <button class="pestana" data-vista="cargas">Cargas</button>
       <button class="pestana" data-vista="saldos">Saldos OV / OFC</button>
       <a class="pestana" href="usuarios.html" data-solo-admin hidden>Usuarios</a>
     </nav>
@@ -40,6 +41,29 @@
         <div class="columna" data-estado="2"><h2><span class="punto e2"></span>Factura GB <small>falta la OC</small><span class="cuenta" id="c2">0</span></h2><div class="tarjetas" id="col-2"></div></div>
         <div class="columna" data-estado="3"><h2><span class="punto e3"></span>OC destino <small>por cerrar</small><span class="cuenta" id="c3">0</span></h2><div class="tarjetas" id="col-3"></div></div>
         <div class="columna" data-estado="4"><h2><span class="punto e4"></span>Completado<span class="cuenta" id="c4">0</span></h2><div class="tarjetas" id="col-4"></div></div>
+      </div>
+    </section>
+
+    <section id="vista-cargas" hidden>
+      <div id="subir-plantilla" class="panel-carga" hidden>
+        <h2>Subir plantilla</h2>
+        <p class="nota">Archivo CSV con las columnas de la plantilla, separado por punto y coma (;) o por coma (,), como lo guarda Excel. Las filas quedan en Supabase y el robot las valida contra SAP cada 5 minutos; los lotes correctos aparecen en el tablero en <b>Pendiente</b> para aprobarlos.</p>
+        <div class="filtros">
+          <input type="file" id="archivo-csv" accept=".csv,text/csv">
+          <a class="btn btn-sutil" href="PlantillaPAMEX.csv" download>Descargar plantilla vacía</a>
+        </div>
+        <div id="carga-previa" class="carga-previa" hidden></div>
+      </div>
+      <p id="subir-solo-lectura" class="nota" hidden>Su rol es de solo lectura: puede ver las cargas, pero subir plantillas requiere rol aprobador o admin.</p>
+      <div class="filtros">
+        <h2 class="titulo-seccion">Cargas recientes</h2>
+        <button class="btn" id="btn-actualizar-cargas">Actualizar</button>
+      </div>
+      <div class="tabla-envoltura">
+        <table class="tabla" id="tabla-cargas">
+          <thead><tr><th>Nº</th><th>Archivo</th><th class="n">Filas</th><th>Estado</th><th>Subida por</th><th>Subida</th><th>Procesada</th><th>Resultado</th></tr></thead>
+          <tbody></tbody>
+        </table>
       </div>
     </section>
 
@@ -78,9 +102,28 @@
     </div>
   </dialog>
 
+  <dialog id="detalle-carga" class="detalle">
+    <div class="detalle-cabeza">
+      <div>
+        <h2 id="dc-titulo"></h2>
+        <div id="dc-sub" class="det-sub"></div>
+      </div>
+      <button class="btn btn-sutil" onclick="document.getElementById('detalle-carga').close()">Cerrar</button>
+    </div>
+    <div id="dc-resultado" class="det-resultado"></div>
+    <div id="dc-acciones" class="det-acciones"></div>
+    <div class="tabla-envoltura">
+      <table class="tabla">
+        <thead><tr><th>Fila</th><th>ID Lote</th><th>País</th><th>OV GB</th><th>Artículo</th><th class="n">Cantidad</th><th>OFC destino</th><th class="n">Tarimas</th><th class="n">Peso bruto</th><th class="n">Peso neto</th><th>Incoterm</th><th>Llegada</th><th>Estado</th><th>Mensaje del robot</th></tr></thead>
+        <tbody id="dc-filas"></tbody>
+      </table>
+    </div>
+  </dialog>
+
   <script src="supabase.min.js"></script>
   <script src="config.js"></script>
   <script src="comun.js"></script>
+  <script src="cargas.js"></script>
   <script src="kanban.js"></script>
 </body>
 </html>
