@@ -9,7 +9,9 @@ Lee la tabla de control en **Supabase** (esquema `pamex`) y permite **aprobar** 
 | Página | Qué muestra | Quién |
 |---|---|---|
 | `index.html` | Inicio de sesión (correo y contraseña de Supabase; solo usuarios invitados) | Todos |
-| `kanban.html` · Tablero | Columnas **Pendiente → Factura GB → OC destino → Completado**; una tarjeta por lote con semáforo, aprobación, documentos y último error. Detalle con las líneas del CSV, la validación y los errores | lector, aprobador, admin |
+| `menu.html` | **Menú principal** después de iniciar sesión: **Planificación** u **Operación** | Todos |
+| `planificacion.html` | Módulo de Planificación (en construcción) | lector, aprobador, admin |
+| `kanban.html` · Tablero (Operación) | Columnas **Pendiente → Factura GB → OC destino → Completado**; una tarjeta por lote con semáforo, aprobación, documentos y último error. Detalle con las líneas del CSV, la validación y los errores | lector, aprobador, admin |
 | `kanban.html` · Cargas | **Subir plantilla** (CSV con `;` o `,`): vista previa por lote y envío con `pamex.registrar_carga`. Lista de cargas con su estado (Recibida → Procesando → Cargada / Parcial / Rechazada) y el mensaje del robot por fila. Descarga de la plantilla vacía | lector (ver), aprobador y admin (subir y borrar) |
 | `kanban.html` · Saldos | Vista `v_saldos`: pedido, saldo en SAP, tomado por PAMEX, en cola y alerta, por OV y OFC | lector, aprobador, admin |
 | `usuarios.html` | Asignar o quitar roles del módulo | admin |
@@ -55,6 +57,8 @@ Cualquier servidor estático sobre la carpeta `public`, por ejemplo `npx serve p
 
 ```
 public/index.html      inicio de sesión
+public/menu.html       menú principal: Planificación / Operación
+public/planificacion.html módulo de Planificación (en construcción)
 public/kanban.html     tablero, detalle, cargas y saldos (kanban.js, cargas.js)
 public/cargas.js      subir plantilla, vista previa y lista de cargas
 public/PlantillaPAMEX.csv plantilla vacía para descargar

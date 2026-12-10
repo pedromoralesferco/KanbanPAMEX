@@ -31,7 +31,7 @@
   <script src="config.js"></script>
   <script src="comun.js"></script>
   <script>
-    (async () => { if (await Pamex.sesion()) window.location.replace('kanban.html'); })();
+    (async () => { if (await Pamex.sesion()) window.location.replace('menu.html'); })();
     document.getElementById('form-login').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const btn = document.getElementById('btn-entrar');
@@ -46,7 +46,7 @@
         err.hidden = false; btn.disabled = false; btn.textContent = 'Iniciar sesión';
         return;
       }
-      window.location.replace('kanban.html');
+      window.location.replace('menu.html');
     });
   </script>
 </body>

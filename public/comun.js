@@ -60,7 +60,7 @@ const Pamex = {
     if (error) { Pamex.bloquear(Pamex.error(error)); return null; }
     if (!data) { Pamex.bloquear('Su usuario (' + Pamex.email + ') no tiene acceso al módulo PAMEX. Pida a un administrador que le asigne un rol.'); return null; }
     Pamex.rol = data;
-    if (rolesPermitidos && rolesPermitidos.indexOf(data) < 0) { window.location.replace('kanban.html'); return null; }
+    if (rolesPermitidos && rolesPermitidos.indexOf(data) < 0) { window.location.replace('menu.html'); return null; }
     Pamex.pintarUsuario();
     return data;
   },

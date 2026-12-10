@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PAMEX · Planificación</title>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <header class="barra">
+    <a class="marca-mini" href="menu.html"><span class="marca-logo">PX</span> PAMEX</a>
+    <div class="miga"><a href="menu.html">Menú</a> › <b>Planificación</b></div>
+    <nav class="pestanas"></nav>
+    <div class="barra-derecha">
+      <span id="usuario" class="usuario"></span>
+      <button class="btn btn-sutil" onclick="Pamex.salir()">Salir</button>
+    </div>
+  </header>
+
+  <div id="aviso" class="aviso" hidden></div>
+
+  <main class="angosto">
+    <div class="bloqueo">
+      <h2>Planificación</h2>
+      <p class="nota">Este módulo está en construcción.</p>
+      <a class="btn" href="menu.html">Volver al menú</a>
+    </div>
+  </main>
+
+  <script src="supabase.min.js"></script>
+  <script src="config.js"></script>
+  <script src="comun.js"></script>
+  <script>Pamex.exigirAcceso();</script>
+</body>
+</html>
