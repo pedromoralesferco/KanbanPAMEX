@@ -50,6 +50,12 @@
         <h2>Subir plantilla</h2>
         <p class="nota">Archivo CSV con las columnas de la plantilla, separado por punto y coma (;) o por coma (,), como lo guarda Excel. Las filas quedan en Supabase y el robot las valida contra SAP cada 5 minutos; los lotes correctos aparecen en el tablero en <b>Pendiente</b> para aprobarlos.</p>
         <div class="filtros">
+          <label for="ambiente-carga"><b>Ambiente</b></label>
+          <select id="ambiente-carga" title="TEST: bases de prueba. PRODUCCIÓN: SBO_GrupoBarro / SBOINTERGRES (la factura GB la hace Importaciones con Lote PAMEX).">
+            <option value="" selected>Elegir…</option>
+            <option value="TEST">TEST (bases de prueba)</option>
+            <option value="PRODUCCION">PRODUCCIÓN</option>
+          </select>
           <input type="file" id="archivo-csv" accept=".csv,text/csv">
           <a class="btn btn-sutil" href="PlantillaPAMEX.csv" download>Descargar plantilla vacía</a>
         </div>

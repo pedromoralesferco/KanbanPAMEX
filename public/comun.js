@@ -11,6 +11,13 @@ const Pamex = {
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   },
 
+  // 1.10.0: marca del ambiente (PRODUCCIÓN en rojo para que no se confunda con una prueba)
+  chipAmbiente(a) {
+    return a === 'PRODUCCION'
+      ? '<span class="chip chip-prod" title="Bases productivas">PROD</span>'
+      : '<span class="chip chip-test" title="Bases de prueba">TEST</span>';
+  },
+
   num(v) {
     if (v === null || v === undefined || v === '') return '';
     const n = Number(v);

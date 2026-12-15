@@ -90,6 +90,8 @@ main.angosto { max-width: 1000px; margin: 0 auto; }
 .t-pie { color: #8A95A3; font-size: 11px; margin-top: 8px; }
 .chip { font-size: 12px; border-radius: 10px; padding: 1px 8px; background: var(--gris-c); color: var(--gris); }
 .chip-ok { background: var(--verde-c); color: var(--verde); }
+.chip-prod { background: var(--rojo); color: #fff; font-weight: 700; }
+.chip-test { background: var(--ambar-c); color: var(--ambar); font-weight: 600; }
 .semaforo { font-size: 12px; border-radius: 10px; padding: 1px 8px; font-weight: 600; white-space: nowrap; }
 .s0 { background: #E6EAEF; color: var(--gris); } .s1 { background: var(--verde-c); color: var(--verde); }
 .s2 { background: var(--ambar-c); color: var(--ambar); } .s3 { background: var(--rojo-c); color: var(--rojo); }

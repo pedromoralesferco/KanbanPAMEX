@@ -44,7 +44,7 @@ function tarjeta(l) {
     ? '<span class="chip chip-ok" title="' + Pamex.esc((l.aprobado_por_email || '') + ' · ' + Pamex.fecha(l.aprobado_en)) + '">Aprobado</span>'
     : '<span class="chip">Sin aprobar</span>';
   return '<article class="tarjeta borde-' + Pamex.esc(l.semaforo) + '" data-lote="' + Pamex.esc(l.id_lote) + '" data-pais="' + Pamex.esc(l.pais) + '" tabindex="0">' +
-    '<div class="t-cabeza"><strong>' + Pamex.esc(l.id_lote) + '</strong><span class="pais">' + Pamex.esc(l.pais) + '</span></div>' +
+    '<div class="t-cabeza"><strong>' + Pamex.esc(l.id_lote) + '</strong><span>' + Pamex.chipAmbiente(l.ambiente) + ' <span class="pais">' + Pamex.esc(l.pais) + '</span></span></div>' +
     '<div class="t-fila">' + semaforo(l.semaforo) + aprob + '</div>' +
     '<div class="t-dato">' + Pamex.esc(l.lineas) + ' línea(s) · ' + Pamex.num(l.qty_total) + ' unid.</div>' +
     (docs.length ? '<div class="t-dato t-docs">' + docs.join(' · ') + '</div>' : '') +

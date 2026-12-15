@@ -153,11 +153,15 @@ const Cargas = (() => {
 
   async function enviar() {
     if (!preparado) return;
+    // 1.10.0: el ambiente se elige siempre a mano (sin valor por defecto) para no mandar a producción una prueba ni al revés
+    const amb = document.getElementById('ambiente-carga').value;
+    if (amb !== 'TEST' && amb !== 'PRODUCCION') { Pamex.aviso('Elija el ambiente (TEST o PRODUCCIÓN) antes de enviar.', 'error'); return; }
+    if (amb === 'PRODUCCION' && !confirm('La carga va a PRODUCCIÓN: el robot validará contra SBO_GrupoBarro y SBOINTERGRES y, al aprobarla, creará la OC real en SV. ¿Continuar?')) return;
     const b = document.getElementById('btn-enviar-carga');
     b.disabled = true; b.textContent = 'Enviando…';
-    const { data, error } = await sb.rpc('registrar_carga', { p_archivo: preparado.archivo, p_sha256: preparado.sha256, p_filas: preparado.filas });
+    const { data, error } = await sb.rpc('registrar_carga', { p_archivo: preparado.archivo, p_sha256: preparado.sha256, p_filas: preparado.filas, p_ambiente: amb });
     if (error) { b.disabled = false; b.textContent = 'Enviar'; Pamex.aviso(Pamex.error(error), 'error'); return; }
-    Pamex.aviso('Carga ' + data + ' recibida (' + preparado.filas.length + ' fila(s)). El robot la validará en los próximos minutos.', 'ok');
+    Pamex.aviso('Carga ' + data + ' recibida en ' + amb + ' (' + preparado.filas.length + ' fila(s)). El robot de ' + amb + ' la validará.', 'ok');
     document.getElementById('archivo-csv').value = '';
     limpiarPrevia();
     cargar();
@@ -174,7 +178,7 @@ const Cargas = (() => {
   function pintar() {
     const tb = document.querySelector('#tabla-cargas tbody');
     tb.innerHTML = cargas.length ? cargas.map(c =>
-      '<tr class="clic" data-id="' + Pamex.esc(c.id) + '" tabindex="0"><td>' + Pamex.esc(c.id) + '</td><td>' + Pamex.esc(c.archivo) + '</td><td class="n">' + Pamex.esc(c.filas) +
+      '<tr class="clic" data-id="' + Pamex.esc(c.id) + '" tabindex="0"><td>' + Pamex.esc(c.id) + '</td><td>' + Pamex.chipAmbiente(c.ambiente) + ' ' + Pamex.esc(c.archivo) + '</td><td class="n">' + Pamex.esc(c.filas) +
       '</td><td>' + chipEstado(c.estado) + '</td><td>' + Pamex.esc(c.subido_por_email || '') + '</td><td>' + Pamex.esc(Pamex.fecha(c.subido_en)) +
       '</td><td>' + Pamex.esc(Pamex.fecha(c.procesado_en)) + '</td><td class="msgs"><div class="msg recorte">' + Pamex.esc(c.resultado || (ESTADOS[c.estado] || [])[2] || '') + '</div></td></tr>'
     ).join('') : '<tr><td colspan="8" class="vacio">Todavía no se ha subido ninguna plantilla.</td></tr>';
