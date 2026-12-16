@@ -16,10 +16,13 @@ import os
 import sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
+import pandas as pd
+
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, RAIZ)
 
 from api import correo as C  # noqa: E402
+from api import lectura as L  # noqa: E402
 from api import planificar as F  # noqa: E402
 from motor import servicio  # noqa: E402
 
@@ -51,6 +54,24 @@ def simular_buzon():
     os.environ["CORREO_REMITENTES"] = open(os.path.join(CORREOS, "remitentes.json"), encoding="utf-8").read()
     C.correo.Buzon = BuzonLocal
     C.graph.configurado = lambda: True
+
+
+def leer_automatico(pesos: dict) -> dict | None:
+    """Fila de desp_lectura como la dejaría /api/lectura con los correos de muestra (el «hoy» es el día del último correo)."""
+    if C.correo.Buzon is not BuzonLocal:
+        return None
+    fila = {}
+
+    def rpc(nombre, a):
+        if nombre == "pamex_lector_pesos":
+            return pesos
+        fila.update(id=1, datos=a["p_datos"], error=a["p_error"], intento_en=a["p_inicio"], leido_en=a["p_inicio"] if a["p_datos"] else None)
+        return True
+
+    b = BuzonLocal()
+    hoy = pd.Timestamp(max(m["recibido"] for m in b.ms)).tz_localize(None) + C.correo.HORA_LOCAL
+    L.leer("simulado", rpc, b, hoy)
+    return fila
 
 
 class Manejador(SimpleHTTPRequestHandler):
@@ -93,6 +114,10 @@ class Manejador(SimpleHTTPRequestHandler):
         self.wfile.write(datos)
 
     def do_POST(self):
+        if SIMULADO and self.path == "/dev/lectura":
+            return self._json(200, leer_automatico(json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))))
+        if self.path == "/api/lectura":      # exige LECTOR_CLAVE también en local
+            return L.handler.do_POST(self)
         modulo = {"/api/planificar": F, "/api/correo": C}.get(self.path)
         if modulo is None:
             return self._json(404, {"error": "No existe."})

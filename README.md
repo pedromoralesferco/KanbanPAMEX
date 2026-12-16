@@ -40,7 +40,7 @@ Arma el plan de despachos por día y camión (HUB Escuintla, Toto y entregas dir
 - **Base**: `Supabase/07_planificacion_despachos.sql` crea `desp_tarima`, `desp_cupo`, `desp_config`, `desp_tarifa`, `desp_transportista`, `desp_plan` (versionado: borrador → confirmado / descartado), `desp_plan_tarima`, `desp_pedido`, `desp_unidad`, `desp_disponibilidad`, `desp_peso` y `desp_evento`, con RLS y funciones que validan el rol. Los montos de tarifas y los transportistas se cargan en Configuración (no van en el repositorio).
 - **Tarimas**: salen del **repedido** de Resurtido (una por pallet), desde el correo o subiendo el Excel; booking, directas y mudanza se cargan con CSV. El peso del repedido falla en algunos SKU, así que manda el kg por caja aprendido de los armados (`desp_peso`) y la pantalla dice cuáles siguen sin confirmar.
 - **Flota disponible**: la registra una persona por transportista y día (`desp_disponibilidad`); manda sobre el tope normal y 0 significa que ese día no carga. Las unidades confirmadas (piloto, cabezal, TC) se leen del correo, de texto pegado o de un Excel, también cuando cancelan una.
-- **Correo** (`/api/correo`): lee en solo lectura el buzón de Importaciones con Microsoft Graph y devuelve propuestas; no guarda nada. Permisos y variables en [docs/conexion_graph.md](docs/conexion_graph.md). Sin esas variables, todo lo demás funciona subiendo archivos.
+- **Correo** (`/api/correo`): lee en solo lectura el buzón de Importaciones con Microsoft Graph y devuelve propuestas. El servidor lo revisa solo cada 30 minutos (`/api/lectura`) y la pestaña muestra cuántas faltan por confirmar. Permisos y variables en [docs/conexion_graph.md](docs/conexion_graph.md). Sin esas variables, todo lo demás funciona subiendo archivos.
 
 Pruebas y prueba local:
 
@@ -57,7 +57,7 @@ La regresión S49 (`tests/test_regresion_s49.py`) usa los armados y repedidos re
 - La página usa **solo la clave publishable** de Supabase (`public/config.js`), que es pública por diseño. **Nunca** se pone la `service_role` ni una `sb_secret_`.
 - Sin sesión de un usuario con rol en `pamex.usuarios_modulo`, la RLS no devuelve datos.
 - Aprobar y eliminar los valida la **base de datos** (rol, estado 1, sin errores, sin documentos). Los botones solo son una ayuda.
-- Dos endpoints de servidor, ambos con sesión y rol, y ninguno escribe en la base: `/api/planificar` (motor, sin secretos) y `/api/correo` (solo aprobador y admin; sus credenciales de Graph viven en variables de Vercel). El kanban no dispara al robot; el robot se programa en el Orchestrator.
+- Tres endpoints de servidor. Dos piden sesión y rol y no escriben en la base: `/api/planificar` (motor, sin secretos) y `/api/correo` (solo aprobador y admin; sus credenciales de Graph viven en variables de Vercel). El tercero, `/api/lectura`, lo llama Supabase cada 30 minutos con una clave propia y solo puede dejar propuestas en `pamex.desp_lectura`; una persona las confirma. El kanban no dispara al robot; el robot se programa en el Orchestrator.
 - Encabezados de seguridad y CSP en `vercel.json`.
 - Todo texto que viene de la base se escapa antes de mostrarse.
 
@@ -86,9 +86,11 @@ public/menu.html       menú principal: Planificación / Operación
 public/planificacion.html plan de despachos (planificacion.js, planificacion_entradas.js)
 api/planificar.py      función Python en Vercel: corre el motor
 api/correo.py          función Python en Vercel: lee el buzón e interpreta repedidos y unidades
+api/lectura.py         función Python en Vercel: lectura automática del buzón, sin nadie conectado
 docs/conexion_graph.md permisos y variables para conectar el buzón
 motor/                 motor de despachos (motor.py, servicio.py, kpis.py, flota.py, graph.py, correo.py, unidades.py, lectores de armados y repedido)
 Supabase/07_planificacion_despachos.sql tablas y funciones de Planificación
+Supabase/09_lectura_automatica.sql lectura del correo cada 30 minutos (tabla, clave y reloj)
 tests/                 pruebas del motor, de la API, de las reglas del 14/12 y regresión S49
 tools/                 servidor local y base simulada para probar
 public/kanban.html     tablero, detalle, cargas y saldos (kanban.js, cargas.js)

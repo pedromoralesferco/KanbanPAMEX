@@ -25,6 +25,25 @@ def rol_del_usuario(token: str) -> str | None:
     return rol if rol in ROLES else None
 
 
+class ErrorBase(RuntimeError):
+    """La base no respondió o rechazó la llamada; el mensaje no trae datos ni claves."""
+
+
+def rpc_publico(nombre: str, args: dict):
+    """Función del esquema public sin sesión de usuario (rol anónimo). Las del lector exigen su propia clave."""
+    req = urllib.request.Request(
+        f"{SUPABASE_URL}/rest/v1/rpc/{nombre}", data=json.dumps(args, ensure_ascii=False, default=str).encode("utf-8"), method="POST",
+        headers={"apikey": SUPABASE_KEY, "Content-Type": "application/json", "Content-Profile": "public", "Accept-Profile": "public"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return json.loads(r.read() or b"null")
+    except urllib.error.HTTPError as e:
+        motivo = {401: "clave del lector no válida", 403: "clave del lector no válida", 404: "falta instalar 09_lectura_automatica.sql"}.get(e.code, f"error {e.code}")
+        raise ErrorBase(f"Supabase rechazó {nombre}: {motivo}.") from None
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        raise ErrorBase(f"Supabase no respondió a {nombre}.") from None
+
+
 def responder(h, codigo: int, cuerpo: dict):
     datos = json.dumps(cuerpo, ensure_ascii=False, default=str).encode("utf-8")
     h.send_response(codigo)

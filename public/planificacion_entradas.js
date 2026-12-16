@@ -1,5 +1,6 @@
 // Planificación · entradas: correo de Importaciones (Graph), repedido en Excel, disponibilidad de flota y unidades.
-// Todo lo que se lee es una PROPUESTA: /api/correo interpreta, aquí se muestra y una persona la confirma.
+// Todo lo que se lee es una PROPUESTA: el servidor la deja lista cada 30 minutos (/api/lectura → desp_lectura) o se pide al
+// momento (/api/correo); aquí se muestra y una persona la confirma.
 // Se carga antes de planificacion.js (usa P, $, esc, num y sb cuando ya existen).
 'use strict';
 
@@ -34,7 +35,7 @@ function htmlRepedido(r, i) {
     (r.pesos_corregidos.length ? '<details><summary>' + r.pesos_corregidos.length + ' SKU con el peso corregido según los armados</summary><p class="nota">' +
       r.pesos_corregidos.map(c => esc(c.codigo) + ': ' + num(c.kg_repedido) + ' → ' + num(c.kg_real) + ' kg por tarima').join(' · ') + '</p></details>' : '') +
     (r.avisos.length ? '<p class="mal">' + esc(r.avisos.join(' · ')) + '</p>' : '') +
-    (ya ? '<p class="nota">Este corte ya está cargado (' + ya + ' tarimas): se reemplaza.</p>' : '') +
+    (ya ? '<p class="nota">Este corte ya está cargado (' + ya + ' tarimas)' + (cargaVieja(r) ? '. <span class="mal">Este correo llegó después: es una versión más nueva.</span>' : ': se reemplaza.') + '</p>' : '') +
     (otras ? '<p class="mal">La semana ya tiene ' + num(otras) + ' tarimas cargadas por CSV; revise que no sean las mismas.</p>' : '') +
     (escribe() ? '<button class="btn btn-primario" data-rep="' + i + '">Cargar en ' + esc(P.semana) + '</button>' : '') + '</div>';
 }
@@ -47,7 +48,7 @@ function pintarRepedidos(caja, lista) {
     if (error) { Pamex.aviso(Pamex.error(error), 'error'); b.disabled = false; return; }
     Pamex.aviso(data + ' tarimas del ' + r.fuente + ' cargadas en ' + P.semana + '. Corra el motor para planificarlas.', 'ok');
     await cargarSemana();
-    pintarRepedidos(caja, lista);
+    await cargasDeRepedidos(); pintarCorreo(); pintarRepedidos(caja, lista);
   }));
 }
 async function leerRepedidos(ev) {
@@ -200,7 +201,53 @@ async function aplicarUnidades() {
   await recargarFlota(); await cargarCatalogoUnidades(); pintarUnidades();
 }
 
-// ---------------------------------------------------------------- correo
+// ---------------------------------------------------------------- correo: lectura automática
+const CADA_MIN = 30; const ATRASO_MIN = 100;          // tres lecturas perdidas: algo no está corriendo
+let LECTURA = null;                                   // última fila de desp_lectura
+const haceCuanto = t => { const m = Math.max(0, Math.round((Date.now() - new Date(t)) / 60000));
+  return m < 1 ? 'hace un momento' : m < 60 ? 'hace ' + m + ' min' : m < 2880 ? 'hace ' + Math.round(m / 60) + ' h' : 'hace ' + Math.round(m / 1440) + ' días'; };
+
+// Cuándo se cargó cada repedido, en cualquier semana: {fuente: fecha}. Con eso se sabe qué falta confirmar.
+async function cargasDeRepedidos() {
+  const m = {};
+  await Promise.all(((P.correo && P.correo.repedidos) || []).map(async r => {
+    const { data } = await sb.from('desp_tarima').select('cargado_en').eq('fuente', r.fuente).order('cargado_en', { ascending: false }).limit(1);
+    if (data && data.length) m[r.fuente] = data[0].cargado_en;
+  }));
+  P.cargas = m;
+}
+function cargaVieja(r) { const c = (P.cargas || {})[r.fuente]; return !!(c && r.recibido && new Date(c) < new Date(r.recibido + ':00-06:00')); }
+function unidadesPendientes(g) {                      // altas sin cargar o bajas que siguen cargadas, de hoy en adelante
+  if (!g.fecha || g.fecha < hoyIso() || P.dias.indexOf(g.fecha) < 0) return false;
+  const ped = P.pedidos.find(p => p.fecha === g.fecha && p.destino === g.destino && p.transportista === g.transportista);
+  const esta = u => !!ped && P.unidades.some(y => y.pedido_id === ped.id && claveUnidad(y) === claveUnidad(u));
+  return g.unidades.some(u => u.baja ? esta(u) : !esta(u));
+}
+function pintarPendientes() {
+  const c = P.correo; const b = $('correo-pend'); if (!b) return;
+  const n = !c || !escribe() ? 0 : c.repedidos.filter(r => !(P.cargas || {})[r.fuente] || cargaVieja(r)).length + c.unidades.filter(unidadesPendientes).length;
+  b.hidden = !n; b.textContent = n; b.title = n + ' por confirmar';
+}
+function pintarLectura() {
+  const l = LECTURA; const e = $('correo-auto'); if (!e) return;
+  if (!escribe()) { e.textContent = ''; return; }
+  if (!l) { e.innerHTML = '<span class="mal">La lectura automática todavía no está activa.</span>'; return; }
+  const vieja = !l.leido_en || Date.now() - new Date(l.leido_en) > ATRASO_MIN * 60000;
+  e.innerHTML = (l.leido_en ? '<span class="' + (vieja ? 'mal' : '') + '">Lectura automática: ' + haceCuanto(l.leido_en) + '</span> (' + Pamex.fecha(l.leido_en) + '), cada ' + CADA_MIN + ' min.' : '<span class="mal">La lectura automática todavía no ha funcionado.</span>') +
+    (l.error ? ' <span class="mal">El último intento falló: ' + esc(l.error) + '</span>' : vieja && l.leido_en ? ' <span class="mal">Está atrasada: avise al administrador.</span>' : '');
+}
+async function cargarLectura() {
+  if (!escribe()) return;
+  const { data, error } = await sb.from('desp_lectura').select('*').limit(1);
+  if (error) { LECTURA = null; pintarLectura(); return; }                 // sin el script 09: solo búsqueda manual
+  const antes = LECTURA; LECTURA = data[0] || null; pintarLectura();
+  if (!LECTURA || !LECTURA.datos || (antes && antes.leido_en === LECTURA.leido_en)) return;
+  if (P.correoManual && new Date(LECTURA.leido_en) - P.correoManual < CADA_MIN * 60000) return;   // no quita de la vista lo que se acaba de buscar a mano
+  P.correo = LECTURA.datos; P.correoManual = null;
+  await cargasDeRepedidos(); pintarCorreo();
+}
+
+// ---------------------------------------------------------------- correo: búsqueda al momento
 async function estadoCorreo() {
   if (!escribe()) { $('correo-estado').textContent = 'Solo aprobador o administrador lee el buzón.'; return; }
   try {
@@ -214,10 +261,11 @@ async function estadoCorreo() {
 async function buscarCorreo() {
   const b = $('btn-correo-buscar'); b.disabled = true; b.textContent = 'Buscando…';
   try {
-    P.correo = await apiCorreo({ accion: 'buscar', desde: $('correo-desde').value, pesos: P.pesos });
-    pintarCorreo();
+    const r = await apiCorreo({ accion: 'buscar', desde: $('correo-desde').value, pesos: P.pesos });
+    P.correo = r; P.correoManual = new Date();
+    await cargasDeRepedidos(); pintarCorreo();
   } catch (e) { Pamex.aviso(e.message, 'error'); }
-  finally { b.disabled = false; b.textContent = 'Buscar correos'; }
+  finally { b.disabled = false; b.textContent = 'Buscar ahora'; }
 }
 function filaUnidadesCorreo(g, i) {
   const ped = P.pedidos.find(p => p.fecha === g.fecha && p.destino === g.destino && p.transportista === g.transportista);
@@ -237,8 +285,9 @@ function filaEstatus(f) {
     (u ? 'Confirmada' : casi ? '<span class="mal">la plataforma coincide, pero se confirmó con el cabezal ' + esc(casi.cabezal || '?') + '</span>' : '<span class="nota">no está en ' + esc(P.semana) + '</span>') + '</td></tr>';
 }
 function pintarCorreo() {
+  pintarPendientes();
   const c = P.correo; if (!c) return;
-  $('correo-resumen').textContent = 'Se revisaron los asuntos de ' + num(c.revisados) + ' correos y se abrieron ' + num(c.abiertos) + '.';
+  $('correo-resumen').textContent = (P.correoManual ? 'Búsqueda manual. ' : '') + 'Se revisaron los asuntos de ' + num(c.revisados) + ' correos y se abrieron ' + num(c.abiertos) + '.';
   $('correo-avisos').innerHTML = c.avisos.map(a => '<li>' + esc(a) + '</li>').join('');
   const cr = $('correo-repedidos');
   if (c.repedidos.length) pintarRepedidos(cr, c.repedidos);
@@ -275,5 +324,7 @@ function iniciarEntradas() {
   });
   $('uni-piloto').addEventListener('change', () => completarUnidad('piloto'));
   $('uni-cabezal').addEventListener('change', () => completarUnidad('cabezal'));
-  estadoCorreo(); cargarCatalogoUnidades();
+  estadoCorreo(); cargarCatalogoUnidades(); cargarLectura();
+  setInterval(() => { if (!document.hidden) cargarLectura(); }, 5 * 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) cargarLectura(); });
 }

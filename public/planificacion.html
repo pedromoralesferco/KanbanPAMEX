@@ -12,7 +12,7 @@
     <div class="miga"><a href="menu.html">Menú</a> › <b>Planificación</b></div>
     <nav class="pestanas">
       <button class="pestana activa" data-vista="plan">Plan de despachos</button>
-      <button class="pestana" data-vista="correo">Correo</button>
+      <button class="pestana" data-vista="correo">Correo <span class="pend" id="correo-pend" hidden></span></button>
       <button class="pestana" data-vista="flota">Pedido de flota</button>
       <button class="pestana" data-vista="tarimas">Tarimas</button>
       <button class="pestana" data-vista="cupos">Cupos</button>
@@ -54,16 +54,17 @@
     <!-- ===================================================================== CORREO -->
     <section id="vista-correo" hidden>
       <p class="nota">Lee del buzón de Importaciones solo tres cosas: el <b>repedido</b> de Resurtido, las <b>unidades</b> que confirman los transportistas y el <b>estatus</b> del predio.
-        Nada se guarda solo: revise y confirme cada propuesta.</p>
+        El servidor lo revisa solo cada 30 minutos. Nada entra al plan hasta que usted confirme la propuesta.</p>
       <div class="filtros">
         <label class="check">Desde <input type="date" id="correo-desde"></label>
-        <button class="btn btn-primario solo-escribe" id="btn-correo-buscar" disabled>Buscar correos</button>
+        <button class="btn btn-primario solo-escribe" id="btn-correo-buscar" disabled>Buscar ahora</button>
         <span id="correo-estado" class="nota"></span>
       </div>
+      <p id="correo-auto" class="nota"></p>
       <p id="correo-resumen" class="nota"></p>
       <ul id="correo-avisos" class="mal"></ul>
       <h2 class="titulo-seccion">Repedidos</h2>
-      <div id="correo-repedidos" class="propuestas"><p class="vacio">Busque para ver los repedidos.</p></div>
+      <div id="correo-repedidos" class="propuestas"><p class="vacio">Todavía no hay correos leídos.</p></div>
       <h2 class="titulo-seccion">Unidades confirmadas por los transportistas</h2>
       <div class="tabla-envoltura"><table class="tabla" id="correo-unidades">
         <thead><tr><th>Recibido</th><th>Transportista</th><th>Destino</th><th>Carga</th><th class="n">Unidades</th><th>Revisar</th><th></th></tr></thead><tbody></tbody></table></div>
