@@ -14,5 +14,9 @@
         { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://bxlmxedecchderpzkqyg.supabase.co wss://bxlmxedecchderpzkqyg.supabase.co; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/planificar.py": { "maxDuration": 60, "memory": 1024, "includeFiles": "motor/**" },
+    "api/correo.py": { "maxDuration": 60, "memory": 1024, "includeFiles": "motor/**" }
+  }
 }

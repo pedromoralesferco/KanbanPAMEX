@@ -153,3 +153,79 @@ a.marca-mini { color: #fff; text-decoration: none; }
 .menu-icono { font-size: 30px; }
 .menu-titulo { font-size: 20px; font-weight: 700; color: var(--azul); }
 .menu-desc { color: var(--gris); font-size: 13px; }
+
+/* Planificación de despachos */
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 4px 0 12px; }
+.kpi { background: #fff; border: 1px solid var(--linea); border-radius: var(--radio); padding: 8px 12px; }
+.kpi span { display: block; color: var(--gris); font-size: 12px; }
+.kpi b { font-size: 18px; color: var(--azul); }
+.kpi b.mal { color: var(--rojo); }
+.log-plan { background: var(--ambar-c); border: 1px solid #F3D9A6; border-radius: var(--radio); padding: 8px 14px; margin-bottom: 12px; }
+.log-plan ul { margin: 4px 0 0; padding-left: 18px; }
+.plan-grilla { overflow-x: auto; }
+.plan-tabla { border-collapse: separate; border-spacing: 6px; min-width: 900px; width: 100%; }
+.plan-tabla th { text-align: left; color: var(--azul); font-size: 13px; }
+.plan-tabla td { vertical-align: top; background: #fff; border: 1px solid var(--linea); border-radius: var(--radio); padding: 6px; min-width: 170px; }
+.plan-celda-cab { color: var(--gris); font-size: 12px; margin-bottom: 4px; }
+.camion { display: block; width: 100%; text-align: left; border: 1px solid var(--linea); border-left: 4px solid var(--azul-m); background: var(--gris-c);
+  border-radius: 8px; padding: 5px 7px; margin-bottom: 5px; cursor: pointer; font: inherit; font-size: 12px; color: var(--texto); }
+.camion:hover { border-color: var(--azul-m); background: var(--azul-c); }
+.camion.sobre { border-left-color: var(--rojo); }
+.camion.con-imprevisto { border-left-color: var(--ambar); }
+.camion-n { font-weight: 700; margin-right: 6px; }
+.camion-marcas { color: var(--gris); }
+.camion-dato { display: block; margin-top: 3px; }
+.barra-kg { display: block; height: 5px; background: var(--linea); border-radius: 3px; margin-top: 4px; overflow: hidden; }
+.barra-kg i { display: block; height: 100%; background: var(--azul-m); }
+.camion.sobre .barra-kg i { background: var(--rojo); }
+.estado-borrador { background: var(--ambar-c); color: var(--ambar); }
+.estado-confirmado { background: var(--verde-c); color: var(--verde); }
+.estado-descartado { background: var(--gris-c); color: var(--gris); }
+.clase-URGENTE { background: var(--rojo-c); color: var(--rojo); }
+.clase-BOOKING { background: var(--azul-c); color: var(--azul); }
+.clase-DIRECTA { background: var(--verde-c); color: var(--verde); }
+.clase-MUDANZA, .clase-REPEDIDO { background: var(--gris-c); color: var(--gris); }
+.angosta { max-width: 760px; }
+.tabla input.cupo { width: 70px; text-align: right; }
+.config-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+.form-grid { display: grid; gap: 10px; margin-top: 10px; }
+.form-grid label { display: grid; gap: 4px; color: var(--gris); font-size: 13px; }
+.form-grid label:has(input[type=checkbox]) { grid-template-columns: auto 1fr; align-items: center; }
+.form-grid label:has(input[type=checkbox]) input { order: -1; }
+.form-grid textarea { font: inherit; padding: 7px 10px; border: 1px solid var(--linea); border-radius: 8px; }
+code { font-size: 12px; background: var(--gris-c); padding: 1px 4px; border-radius: 4px; }
+
+/* Planificación · reglas 14/12: flota, cupo diario, tarifas */
+.camion-tr { display: block; margin-top: 2px; font-size: 12px; color: var(--azul); }
+.camion-tr.mal { color: var(--rojo); }
+.plan-tabla th .plan-celda-cab { font-weight: 400; font-size: 12px; color: var(--gris); }
+.plan-tabla th .plan-celda-cab.mal { color: var(--rojo); font-weight: 600; }
+.clase-ATRASO { background: var(--ambar-c); color: var(--ambar); }
+.pedido-tentativo { background: var(--gris-c); color: var(--gris); }
+.pedido-firme { background: var(--azul-c); color: var(--azul); }
+.pedido-enviado { background: var(--ambar-c); color: var(--ambar); }
+.pedido-confirmado { background: var(--verde-c); color: var(--verde); }
+.pedido-cancelado { background: var(--rojo-c); color: var(--rojo); }
+#tabla-flota tr.flota-dia td { border-top: 2px solid var(--linea); }
+#tabla-flota input[type=number], #tabla-cupos input[type=number], #tabla-transportistas input[type=number] { width: 70px; }
+#tabla-flota td.asunto { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+#tabla-cupos input[type=text] { width: 100%; min-width: 260px; }
+input.falta { border-color: var(--rojo); background: var(--rojo-c); }
+#tabla-tarifas tr.vigente td { font-weight: 600; }
+#tabla-tarifas tr.gris td { color: var(--gris); }
+.form-2col { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.form-unidad { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); padding: 0 20px; }
+.panel-carga + .panel-carga { margin-top: 14px; }
+
+/* Planificación · entradas: correo, repedido, disponibilidad y unidades */
+.propuestas { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; margin: 8px 0 14px; }
+.propuestas[hidden] { display: none; }
+.propuesta { background: #fff; border: 1px solid var(--linea); border-radius: var(--radio); padding: 10px 14px; }
+.propuesta h3 { margin: 0 0 4px; color: var(--azul); }
+.propuesta summary { cursor: pointer; }
+#correo-avisos:empty { display: none; }
+#tabla-disp input { width: 64px; text-align: right; }
+.leer-unidades { padding: 10px 20px; display: grid; gap: 6px; }
+.leer-unidades textarea { font: inherit; width: 100%; padding: 7px 10px; border: 1px solid var(--linea); border-radius: 8px; resize: vertical; }
+.sub-unidad { margin: 4px 20px 0; font-size: 14px; color: var(--azul); }
+tr.uni-baja td { color: var(--gris); }

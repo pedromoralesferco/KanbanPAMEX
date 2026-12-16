@@ -4,3 +4,12 @@ node_modules/
 *.log
 .DS_Store
 Thumbs.db
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Datos reales de operación (no subir: el repo es público)
+datos_privados/

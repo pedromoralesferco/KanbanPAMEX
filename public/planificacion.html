@@ -10,7 +10,15 @@
   <header class="barra">
     <a class="marca-mini" href="menu.html"><span class="marca-logo">PX</span> PAMEX</a>
     <div class="miga"><a href="menu.html">Menú</a> › <b>Planificación</b></div>
-    <nav class="pestanas"></nav>
+    <nav class="pestanas">
+      <button class="pestana activa" data-vista="plan">Plan de despachos</button>
+      <button class="pestana" data-vista="correo">Correo</button>
+      <button class="pestana" data-vista="flota">Pedido de flota</button>
+      <button class="pestana" data-vista="tarimas">Tarimas</button>
+      <button class="pestana" data-vista="cupos">Cupos</button>
+      <button class="pestana" data-vista="config">Configuración</button>
+      <button class="pestana" data-vista="bitacora">Bitácora</button>
+    </nav>
     <div class="barra-derecha">
       <span id="usuario" class="usuario"></span>
       <button class="btn btn-sutil" onclick="Pamex.salir()">Salir</button>
@@ -19,17 +27,272 @@
 
   <div id="aviso" class="aviso" hidden></div>
 
-  <main class="angosto">
-    <div class="bloqueo">
-      <h2>Planificación</h2>
-      <p class="nota">Este módulo está en construcción.</p>
-      <a class="btn" href="menu.html">Volver al menú</a>
+  <main>
+    <div class="filtros">
+      <label class="check">Semana <input type="week" id="semana"></label>
+      <span id="dias-semana" class="nota"></span>
+      <span class="nota">· Ciudad Hidalgo → Guatemala (HUB Escuintla, Toto y entregas directas) · lunes a sábado</span>
     </div>
+
+    <!-- ===================================================================== PLAN -->
+    <section id="vista-plan">
+      <div class="filtros">
+        <select id="version"><option value="">Sin planes</option></select>
+        <span id="estado-plan"></span>
+        <button class="btn btn-primario solo-escribe" id="btn-correr">Correr motor</button>
+        <button class="btn solo-escribe" id="btn-imprevisto" disabled>Imprevisto…</button>
+        <button class="btn solo-escribe" id="btn-confirmar" disabled>Confirmar plan</button>
+        <button class="btn btn-peligro solo-escribe" id="btn-descartar" disabled>Descartar</button>
+        <button class="btn btn-sutil" id="btn-csv-plan" disabled>Descargar CSV</button>
+      </div>
+      <div id="kpis" class="kpis"></div>
+      <div id="log-plan" class="log-plan" hidden></div>
+      <div id="plan-grilla" class="plan-grilla"><p class="vacio">Elija una semana. Si no hay plan, cargue tarimas, revise los cupos y presione <b>Correr motor</b>.</p></div>
+      <div id="sin-cupo"></div>
+    </section>
+
+    <!-- ===================================================================== CORREO -->
+    <section id="vista-correo" hidden>
+      <p class="nota">Lee del buzón de Importaciones solo tres cosas: el <b>repedido</b> de Resurtido, las <b>unidades</b> que confirman los transportistas y el <b>estatus</b> del predio.
+        Nada se guarda solo: revise y confirme cada propuesta.</p>
+      <div class="filtros">
+        <label class="check">Desde <input type="date" id="correo-desde"></label>
+        <button class="btn btn-primario solo-escribe" id="btn-correo-buscar" disabled>Buscar correos</button>
+        <span id="correo-estado" class="nota"></span>
+      </div>
+      <p id="correo-resumen" class="nota"></p>
+      <ul id="correo-avisos" class="mal"></ul>
+      <h2 class="titulo-seccion">Repedidos</h2>
+      <div id="correo-repedidos" class="propuestas"><p class="vacio">Busque para ver los repedidos.</p></div>
+      <h2 class="titulo-seccion">Unidades confirmadas por los transportistas</h2>
+      <div class="tabla-envoltura"><table class="tabla" id="correo-unidades">
+        <thead><tr><th>Recibido</th><th>Transportista</th><th>Destino</th><th>Carga</th><th class="n">Unidades</th><th>Revisar</th><th></th></tr></thead><tbody></tbody></table></div>
+      <h2 class="titulo-seccion" id="correo-estatus-titulo">Estatus en el predio</h2>
+      <div class="tabla-envoltura"><table class="tabla" id="correo-estatus">
+        <thead><tr><th>Cabezal</th><th>TC</th><th>Transportista</th><th>Destino</th><th>Estatus</th><th>Ubicación</th><th>Ingreso</th><th>Salida</th><th>Despacho</th><th>Carta porte</th><th>Contra el pedido</th></tr></thead><tbody></tbody></table></div>
+    </section>
+
+    <!-- ===================================================================== FLOTA -->
+    <section id="vista-flota" hidden>
+      <h2 class="titulo-seccion">1 · Unidades disponibles</h2>
+      <p class="nota">Lo que cada transportista dice que tiene para cada día. Vacío = se usa su tope normal (en gris); <b>0</b> = ese día no carga. El motor reparte con estos números.</p>
+      <div class="tabla-envoltura"><table class="tabla" id="tabla-disp"></table></div>
+      <div class="filtros solo-escribe"><button class="btn" id="btn-disp-guardar">Guardar disponibilidad</button></div>
+      <h2 class="titulo-seccion">2 · Pedido y unidades confirmadas</h2>
+      <p class="nota">Cuántos camiones pedir a cada transportista, por día y destino. El motor sugiere <b>más barato primero</b> (flete vigente) hasta el tope de unidades
+        por día de cada transportista; lo que no alcanza queda <b>por asignar</b>. Estados: <b>tentativo</b> (viernes, semana siguiente) → <b>firme</b> (1 o 2 días antes de la carga)
+        → <b>enviado</b> (correo del armado) → <b>confirmado</b> (el transportista mandó sus unidades).</p>
+      <div class="filtros">
+        <span id="flota-plan" class="nota"></span>
+        <button class="btn btn-primario solo-escribe" id="btn-flota-sugerido">Tomar el sugerido del plan</button>
+        <button class="btn solo-escribe" id="btn-flota-guardar">Guardar cambios</button>
+        <button class="btn btn-sutil solo-escribe" id="btn-flota-agregar">Agregar fila…</button>
+        <button class="btn btn-sutil" id="btn-flota-copiar">Copiar asuntos de correo</button>
+      </div>
+      <div class="tabla-envoltura">
+        <table class="tabla" id="tabla-flota">
+          <thead><tr><th></th><th>Día</th><th>Destino</th><th>Transportista</th><th class="n">Sugerido</th><th class="n">Pedido</th><th>Estado</th><th class="n">Unidades</th><th>Asunto del armado</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="filtros solo-escribe">
+        <span class="nota">Filas marcadas:</span>
+        <select id="flota-estado"></select>
+        <button class="btn" id="btn-flota-estado">Cambiar estado</button>
+      </div>
+    </section>
+
+    <!-- ===================================================================== TARIMAS -->
+    <section id="vista-tarimas" hidden>
+      <div class="panel-carga solo-escribe">
+        <h2>Cargar el repedido de Resurtido</h2>
+        <p class="nota">El mismo Excel que manda Resurtido lunes y jueves (<code>Re-Pedido … HUB Escuintla-AAAAMMDD.xlsx</code> o <code>… Totonicapan-…</code>). Cada pallet se vuelve una tarima.
+          Se pueden subir varios; volver a subir un corte reemplaza solo ese corte.</p>
+        <div class="filtros"><input type="file" id="archivo-repedido" accept=".xlsx" multiple aria-label="Repedidos en Excel"></div>
+        <div id="repedido-previa" class="propuestas" hidden></div>
+        <p class="nota">El peso del repedido falla en algunos SKU. Suba armados ya hechos (<code>5 LOPEZ HUB LUNES 30-11.xlsx</code>) para aprender el peso real por caja. <span id="pesos-cuenta"></span></p>
+        <div class="filtros"><input type="file" id="archivo-pesos" accept=".xlsx" multiple aria-label="Armados en Excel para aprender pesos"></div>
+      </div>
+      <div class="panel-carga solo-escribe">
+        <h2>Cargar tarimas por CSV (booking, directas, mudanza)</h2>
+        <p class="nota">Para lo que no viene en el repedido. CSV separado por <b>;</b> o <b>,</b> con las columnas:
+          <code>tarima_id; codigo; descripcion; proveedor; ov; cajas; m2; peso_bruto; destino; tipo; referencia; disponible; fecha_compromiso; familia; adu; meses; disp; crit; urgente</code>.
+          Obligatorias: tarima_id, codigo, proveedor, peso_bruto (kg), destino (HUB, TOTO o cliente), disponible (AAAA-MM-DD). <b>tipo</b>: REPEDIDO, BOOKING, DIRECTA o MUDANZA. <b>Reemplaza todas</b> las tarimas de la semana, incluido el repedido: cárguelo primero.</p>
+        <div class="filtros">
+          <input type="file" id="archivo-tarimas" accept=".csv,text/csv">
+          <button class="btn btn-sutil" id="btn-plantilla-tarimas">Descargar plantilla vacía</button>
+        </div>
+        <div id="tarimas-previa" class="carga-previa" hidden></div>
+      </div>
+      <div class="filtros">
+        <h2 class="titulo-seccion">Tarimas disponibles</h2>
+        <input type="search" id="buscar-tarima" placeholder="Buscar código, descripción, OV, marca…">
+        <span id="tarimas-resumen" class="nota"></span>
+      </div>
+      <div class="tabla-envoltura">
+        <table class="tabla" id="tabla-tarimas">
+          <thead><tr><th>Tarima</th><th>Tipo</th><th>Destino</th><th>Disponible</th><th>Código</th><th>Descripción</th><th>Marca</th><th>OV</th><th class="n">Cajas</th><th class="n">Kg</th><th>Corte</th><th class="n">Crit.</th><th>Urg.</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===================================================================== CUPOS -->
+    <section id="vista-cupos" hidden>
+      <p class="nota">Plataformas por día para <b>toda la operación</b>: HUB, Toto, entregas directas y mudanza. La meta es <b id="cupo-meta">15</b> por día;
+        un día vacío usa la meta. Si se ajusta, la causa es obligatoria y queda en la bitácora. El motor reparte las plataformas del día entre destinos por prioridad
+        (un camión nunca mezcla destinos) y descuenta primero las entregas directas.</p>
+      <div class="tabla-envoltura angosta">
+        <table class="tabla" id="tabla-cupos">
+          <thead><tr><th>Día</th><th class="n">Plataformas</th><th>Causa del ajuste</th><th class="n">Usadas en el plan</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="filtros">
+        <button class="btn btn-primario solo-escribe" id="btn-guardar-cupos">Guardar cupos</button>
+        <span id="cupo-semana" class="nota"></span>
+      </div>
+    </section>
+
+    <!-- ===================================================================== CONFIG -->
+    <section id="vista-config" hidden>
+      <p class="nota">Reglas, tarifas y transportistas con los que corre el motor. Cada plan guarda la configuración y las tarifas con las que corrió. Solo el administrador puede cambiarlas.</p>
+      <div class="panel-carga">
+        <h2>Parámetros del motor</h2>
+        <div id="form-parametros" class="form-grid form-2col"></div>
+        <div class="filtros">
+          <input type="text" id="config-nota" placeholder="Motivo del cambio" class="solo-admin">
+          <button class="btn btn-primario solo-admin" id="btn-guardar-config">Guardar parámetros</button>
+          <span id="config-version" class="nota"></span>
+        </div>
+      </div>
+      <div class="panel-carga">
+        <h2>Catálogo de tarifas</h2>
+        <p class="nota">Una tarifa nueva es una fila nueva con su fecha: la anterior no se borra, así cada plan viejo se puede recostear. Para cada fecha vale la fila
+          <b>activa</b> y vigente más reciente (en negrita, la que vale hoy). Custodio: uno solo por plataforma; use el interruptor para elegir. Montos en USD se convierten con el tipo de cambio vigente.</p>
+        <div class="tabla-envoltura">
+          <table class="tabla" id="tabla-tarifas">
+            <thead><tr><th>Concepto</th><th>Destino</th><th>Transportista</th><th>Proveedor</th><th class="n">Monto</th><th>Desde</th><th>Hasta</th><th>Activa</th><th>Fuente</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="filtros solo-admin">
+          <select id="tf-concepto"></select>
+          <input type="text" id="tf-destino" placeholder="Destino (flete)" size="10">
+          <input type="text" id="tf-transportista" placeholder="Transportista (flete)" size="12">
+          <input type="text" id="tf-proveedor" placeholder="Proveedor" size="12">
+          <input type="number" id="tf-monto" placeholder="Monto" step="any" min="0" style="width:110px">
+          <select id="tf-moneda"><option>GTQ</option><option>USD</option></select>
+          <label class="check">Desde <input type="date" id="tf-desde"></label>
+          <label class="check">Hasta <input type="date" id="tf-hasta"></label>
+          <input type="text" id="tf-fuente" placeholder="Fuente (factura, tarifario, correo)" size="22">
+          <button class="btn btn-primario" id="btn-agregar-tarifa">Agregar tarifa</button>
+        </div>
+      </div>
+      <div class="panel-carga">
+        <h2>Transportistas</h2>
+        <p class="nota">Destinos que sirve cada uno (HUB, TOTO; <b>DIRECTA</b> = entregas directas) y su tope de unidades por día, sumando destinos. El pedido sugerido
+          asigna primero al de flete más barato hasta su tope.</p>
+        <div class="tabla-envoltura">
+          <table class="tabla" id="tabla-transportistas">
+            <thead><tr><th>Nombre</th><th>Destinos</th><th class="n">Tope por día</th><th>Activo</th><th>Nota</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="filtros solo-admin">
+          <input type="text" id="nt-nombre" placeholder="Nombre" size="12">
+          <input type="text" id="nt-destinos" placeholder="Destinos: HUB, TOTO" size="18">
+          <input type="number" id="nt-tope" placeholder="Tope por día" min="0" max="60" style="width:120px">
+          <button class="btn" id="btn-agregar-transportista">Agregar transportista</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== BITÁCORA -->
+    <section id="vista-bitacora" hidden>
+      <p class="nota">Corridas, imprevistos, ajustes y confirmaciones de la semana. Los cambios manuales son la materia prima para nuevas reglas del motor.</p>
+      <div class="tabla-envoltura">
+        <table class="tabla" id="tabla-bitacora">
+          <thead><tr><th>Fecha</th><th>Evento</th><th>Plan</th><th>Usuario</th><th>Detalle</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
   </main>
+
+  <!-- detalle de un camión -->
+  <dialog id="dlg-camion" class="detalle">
+    <div class="detalle-cabeza">
+      <div><h2 id="cam-titulo"></h2><div id="cam-sub" class="det-sub"></div></div>
+      <button class="btn btn-sutil" onclick="document.getElementById('dlg-camion').close()">Cerrar</button>
+    </div>
+    <div class="tabla-envoltura">
+      <table class="tabla">
+        <thead><tr><th>Tarima</th><th>Clase</th><th>Código</th><th>Descripción</th><th>Marca</th><th>OV</th><th class="n">Cajas</th><th class="n">Kg</th><th>Corte</th><th>Movido</th></tr></thead>
+        <tbody id="cam-tarimas"></tbody>
+      </table>
+    </div>
+  </dialog>
+
+  <!-- unidades de un pedido -->
+  <dialog id="dlg-unidades" class="detalle">
+    <div class="detalle-cabeza">
+      <div><h2 id="uni-titulo"></h2><div id="uni-sub" class="det-sub"></div></div>
+      <button class="btn btn-sutil" onclick="document.getElementById('dlg-unidades').close()">Cerrar</button>
+    </div>
+    <div class="tabla-envoltura">
+      <table class="tabla">
+        <thead><tr><th>Camión</th><th>Piloto</th><th>Licencia</th><th>Cabezal</th><th>Plataforma (TC)</th><th>Pies</th><th>CAAT</th><th>Económico</th><th>Nota</th><th></th></tr></thead>
+        <tbody id="uni-lista"></tbody>
+      </table>
+    </div>
+    <div class="leer-unidades solo-escribe">
+      <label class="nota" for="uni-texto">Pegue el correo o WhatsApp del transportista, o suba su Excel. También detecta cuando cancela una unidad.</label>
+      <textarea id="uni-texto" rows="4"></textarea>
+      <div class="filtros"><button class="btn btn-primario" id="btn-uni-leer">Leer texto</button><input type="file" id="uni-archivo" accept=".xlsx" aria-label="Excel del transportista"></div>
+      <div id="uni-previa" hidden></div>
+    </div>
+    <h3 class="sub-unidad solo-escribe">O captúrela a mano</h3>
+    <datalist id="lista-pilotos"></datalist><datalist id="lista-cabezales"></datalist>
+    <div class="form-grid form-unidad solo-escribe">
+      <input type="hidden" id="uni-id">
+      <label>Camión del plan<select id="uni-camion"></select></label>
+      <label>Piloto<input type="text" id="uni-piloto" list="lista-pilotos" autocomplete="off"></label>
+      <label>Licencia<input type="text" id="uni-licencia"></label>
+      <label>Cabezal (placa)<input type="text" id="uni-cabezal" list="lista-cabezales" autocomplete="off"></label>
+      <label>Plataforma (TC)<input type="text" id="uni-plataforma"></label>
+      <label>Pies<input type="text" id="uni-pies"></label>
+      <label>CAAT<input type="text" id="uni-caat"></label>
+      <label>Número económico<input type="text" id="uni-economico"></label>
+      <label>Nota<input type="text" id="uni-nota"></label>
+    </div>
+    <div class="det-acciones">
+      <button class="btn btn-primario solo-escribe" id="btn-uni-guardar">Guardar unidad</button>
+      <button class="btn btn-sutil solo-escribe" id="btn-uni-limpiar">Nueva</button>
+      <span id="uni-cuenta" class="nota"></span>
+    </div>
+  </dialog>
+
+  <!-- imprevisto -->
+  <dialog id="dlg-imprevisto" class="detalle">
+    <div class="detalle-cabeza">
+      <div><h2>Imprevisto: tarimas que llegan con el plan armado</h2>
+        <div class="det-sub">Entran al primer día todavía abierto (un día se cierra al costearse, el día anterior a las 16:00). Regla: holgura → bajar lo mínimo de menor clase → plataforma libre → sin cupo.</div></div>
+      <button class="btn btn-sutil" onclick="document.getElementById('dlg-imprevisto').close()">Cerrar</button>
+    </div>
+    <div class="filtros">
+      <input type="file" id="archivo-imprevisto" accept=".csv,text/csv">
+      <label class="check">Día <select id="imp-dia"></select></label>
+      <label class="check"><input type="checkbox" id="imp-ahora" checked> Usar la hora actual para saltar días cerrados</label>
+    </div>
+    <div id="imp-previa" class="carga-previa" hidden></div>
+    <div class="det-acciones"><button class="btn btn-primario" id="btn-imp-correr" disabled>Insertar y guardar como nueva versión</button></div>
+  </dialog>
 
   <script src="supabase.min.js"></script>
   <script src="config.js"></script>
   <script src="comun.js"></script>
-  <script>Pamex.exigirAcceso();</script>
+  <script src="planificacion_entradas.js"></script>
+  <script src="planificacion.js"></script>
 </body>
 </html>
