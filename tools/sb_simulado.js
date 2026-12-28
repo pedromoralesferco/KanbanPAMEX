@@ -4,7 +4,8 @@
 'use strict';
 (function () {
   const db = { desp_tarima: [], desp_cupo: [], desp_config: [], desp_tarifa: [], desp_transportista: [], desp_plan: [],
-    desp_plan_tarima: [], desp_pedido: [], desp_unidad: [], desp_evento: [], desp_disponibilidad: [], desp_peso: [], desp_lectura: [] };
+    desp_plan_tarima: [], desp_pedido: [], desp_unidad: [], desp_evento: [], desp_disponibilidad: [], desp_peso: [], desp_lectura: [],
+    desp_escenario: [] };
   let seq = 1;
   const ahora = () => new Date().toISOString();
   const yo = { id: 'u1', email: 'prueba@local' };
@@ -15,7 +16,7 @@
     db.desp_tarifa.forEach(t => { t.id = t.id || seq++; });
     db.desp_pedido.forEach(t => { t.id = t.id || seq++; });
     if (!db.desp_config.length) db.desp_config.push({ id: seq++, creado_en: ahora(), nota: 'Inicial: reglas del 14/12/2026',
-      parametros: { peso_max_kg: 23500, tolerancia_kg: 0, tarimas_max: 21, tarimas_blando: true, plataformas_default: 15, tope_semanal: 90,
+      parametros: { peso_max_kg: 23500, tolerancia_kg: 0, tarimas_max: 21, tarimas_blando: true, plataformas_default: 20, tope_semanal: 120, prioridades_min: 12, prioridades_max: 15,
         excluir_descontinuado_de_urgente: false, atraso_dias: 7, permitir_mezcla: true, max_marcas: null } });
   });
 
@@ -36,6 +37,7 @@
       range(a, b) { rango = [a, b]; return q; },
       then(ok, mal) {
         return (tabla === 'desp_lectura' ? lectura : carga).then(() => {
+          if (!db[tabla]) return { data: null, error: { message: 'No existe ' + tabla } };      // p. ej. los lotes: una vista, solo en la base local
           let d = db[tabla].filter(r => f.every(fn => fn(r)));
           d.sort((a, b) => { for (const [c, asc] of orden) { if (a[c] < b[c]) return asc ? -1 : 1; if (a[c] > b[c]) return asc ? 1 : -1; } return 0; });
           if (rango) d = d.slice(rango[0], rango[1] + 1);
@@ -52,13 +54,14 @@
   const rpcs = {
     rol_actual: () => 'admin',
     desp_cargar_tarimas: a => {
-      db.desp_tarima = db.desp_tarima.filter(t => t.semana !== a.p_semana || (a.p_fuente && t.fuente !== a.p_fuente))
+      db.desp_tarima = db.desp_tarima.filter(t => t.semana !== a.p_semana || (a.p_fuente ? t.fuente !== a.p_fuente : t.fuente === 'MUDANZA'))
         .concat(a.p_filas.map(t => ({ ...t, semana: a.p_semana, fuente: a.p_fuente || null, cargado_en: ahora() })));
       evento('carga', { semana: a.p_semana, fuente: a.p_fuente, tarimas: a.p_filas.length });
       return a.p_filas.length;
     },
     desp_guardar_cupos: a => {
-      const meta = Number((db.desp_config[db.desp_config.length - 1].parametros || {}).plataformas_default || 15); let n = 0;
+      const par = db.desp_config[db.desp_config.length - 1].parametros || {}; let n = 0;
+      const meta = par.mudanza_activa ? Number(par.plataformas_default || 20) : Math.min(par.plataformas_default || 20, par.prioridades_max || 60);
       a.p_filas.forEach(c => {
         const antes = db.desp_cupo.find(x => x.fecha === c.fecha);
         if (c.plataformas !== null && c.plataformas !== meta && !(c.causa || '').trim()) err('El cupo del ' + c.fecha + ' no es la meta de ' + meta + ': indique la causa.');

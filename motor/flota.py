@@ -28,8 +28,9 @@ def _sirve(tr: dict, destino: str, directa: bool) -> bool:
 
 
 def asignar(cm: pd.DataFrame, transportistas: list[dict] | None, tarifas: Tarifas,
-            col_fecha: str = "fecha_plan", disponibilidad: dict | None = None) -> tuple[pd.DataFrame, list[str]]:
+            col_fecha: str = "fecha_plan", disponibilidad: dict | None = None, fijos: dict | None = None) -> tuple[pd.DataFrame, list[str]]:
     """cm: un renglón por camión (fecha, destino, camion_plan, directa). disponibilidad: {fecha: {transportista: unidades}}.
+    fijos: {(fecha, destino, camión): transportista} de los camiones que ya tienen uno y no se vuelven a repartir.
     Devuelve cm con la columna `transportista` y el log de lo que quedó por asignar."""
     cm = cm.copy()
     cm["transportista"] = POR_ASIGNAR
@@ -43,6 +44,11 @@ def asignar(cm: pd.DataFrame, transportistas: list[dict] | None, tarifas: Tarifa
         usados = {t["nombre"]: 0 for t in trs}
         ofrece = (disponibilidad or {}).get(str(fecha)) or {}
         tope = {t["nombre"]: ofrece.get(t["nombre"], t.get("tope_dia")) for t in trs}
+        for ix, c in dia.iterrows():                        # lo ya asignado se queda y gasta su unidad
+            fijo = (fijos or {}).get((str(fecha), c.destino, int(c.camion_plan)))
+            if fijo:
+                cm.at[ix, "transportista"] = fijo
+                usados[fijo] = usados.get(fijo, 0) + 1
         grupos = list(dia.groupby("destino"))
         # primero el destino con menos transportistas posibles (el más restringido)
         grupos.sort(key=lambda g: (sum(_sirve(t, g[0], bool(g[1].directa.max())) for t in trs), g[0]))
@@ -52,6 +58,8 @@ def asignar(cm: pd.DataFrame, transportistas: list[dict] | None, tarifas: Tarifa
             cand = [t for t in trs if _sirve(t, destino, directa)]
             cand.sort(key=lambda t: (fl.get(t["nombre"], math.inf), t["nombre"]))
             for ix in g.sort_values("camion_plan").index:
+                if isinstance(cm.at[ix, "transportista"], str):
+                    continue
                 elegido = next((t for t in cand if tope[t["nombre"]] is None or usados[t["nombre"]] < int(tope[t["nombre"]])), None)
                 if elegido is None:
                     continue

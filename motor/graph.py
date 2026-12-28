@@ -15,7 +15,8 @@ import urllib.request
 
 RAIZ = "https://graph.microsoft.com/v1.0"
 VARIABLES = ("GRAPH_TENANT_ID", "GRAPH_CLIENT_ID", "GRAPH_CLIENT_SECRET", "GRAPH_BUZON")
-MAX_PAGINAS = 20                # 50 correos por página
+POR_PAGINA = 500                # al buzón de Importaciones llegan unos 250 correos al día
+MAX_PAGINAS = 20
 MAX_ADJUNTO = 5 * 1024 * 1024
 
 
@@ -77,7 +78,7 @@ class Buzon:
     def encabezados(self, desde_utc: str, hasta_utc: str | None = None) -> list[dict]:
         """Solo asunto, remitente y fecha de cada correo (sin cuerpo): con eso se decide cuáles abrir."""
         filtro = f"receivedDateTime ge {desde_utc}" + (f" and receivedDateTime lt {hasta_utc}" if hasta_utc else "")
-        q = urllib.parse.urlencode({"$filter": filtro, "$orderby": "receivedDateTime desc", "$top": "50",
+        q = urllib.parse.urlencode({"$filter": filtro, "$orderby": "receivedDateTime desc", "$top": str(POR_PAGINA),
                                     "$select": "id,subject,from,receivedDateTime,hasAttachments,isDraft"})
         url, out = self._ruta("messages") + "?" + q, []
         for _ in range(MAX_PAGINAS):
@@ -95,6 +96,21 @@ class Buzon:
         """HTML de lo que escribió el remitente en ESTE correo, sin el hilo citado (uniqueBody)."""
         r = json.loads(self._get(self._ruta("messages", id_) + "?$select=uniqueBody", "abrir un correo"))
         return (r.get("uniqueBody") or {}).get("content") or ""
+
+    def completo(self, id_: str) -> dict:
+        """El correo con su hilo citado: {receivedDateTime, subject, body}. Lo sabe leer motor/salidas.py."""
+        r = json.loads(self._get(self._ruta("messages", id_) + "?$select=receivedDateTime,subject,body", "abrir un correo"))
+        return {k: r.get(k) for k in ("receivedDateTime", "subject", "body")}
+
+    def adjuntos(self, id_: str) -> list[dict]:
+        """Nombre y tamaño de los archivos adjuntos, sin bajarlos."""
+        r = json.loads(self._get(self._ruta("messages", id_, "attachments") + "?$select=id,name,size", "ver los adjuntos"))
+        return [{"id": a["id"], "nombre": a.get("name") or "", "tam": a.get("size") or 0} for a in r.get("value", [])
+                if (a.get("size") or 0) <= MAX_ADJUNTO and a.get("@odata.type", "#microsoft.graph.fileAttachment").endswith("fileAttachment")]
+
+    def adjunto(self, id_: str, adjunto: str) -> bytes:
+        d = json.loads(self._get(self._ruta("messages", id_, "attachments", adjunto), "bajar un adjunto"))
+        return base64.b64decode(d.get("contentBytes") or "")
 
     def excels(self, id_: str) -> list[tuple[str, bytes]]:
         """Adjuntos .xlsx del correo: (nombre, contenido). Ignora imágenes y lo demás."""

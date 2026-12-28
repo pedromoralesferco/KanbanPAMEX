@@ -88,5 +88,7 @@ const Pamex = {
     window.location.replace('index.html');
   },
 
+  // Al entrar: el último módulo que se usó en esta computadora (Planificación u Operación); la primera vez, el menú
+  inicio() { try { const m = localStorage.getItem('pamex_modulo'); return ['planificacion.html', 'kanban.html'].indexOf(m) >= 0 ? m : 'menu.html'; } catch (e) { return 'menu.html'; } },
   puedeAprobar() { return Pamex.rol === 'aprobador' || Pamex.rol === 'admin'; }
 };

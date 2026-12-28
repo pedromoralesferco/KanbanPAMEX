@@ -6,7 +6,7 @@ No lee ni escribe la base: eso lo hace la página con la sesión del usuario (RL
 Contrato de una tarima (campos obligatorios marcados con *):
   tarima_id*, codigo*, proveedor*, peso_bruto* (kg), destino* (HUB, TOTO o cliente si es DIRECTA),
   tipo (REPEDIDO | BOOKING | DIRECTA | MUDANZA; default REPEDIDO), disponible* (AAAA-MM-DD: día en que entra a la cola),
-  fecha_compromiso (DIRECTA), ov, descripcion, cajas, m2, referencia (corte), familia, adu, meses, disp, crit, urgente.
+  fecha_compromiso (DIRECTA), ov, ofc y pais (documentos de SAP para el lote; el motor solo los transporta), descripcion, cajas, m2, referencia (corte), familia, adu, meses, disp, crit, urgente.
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from . import motor as M
 
 MAX_TARIMAS = 10_000
 OBLIGATORIOS = ["tarima_id", "codigo", "proveedor", "peso_bruto", "destino", "disponible"]
-TEXTO = ["tarima_id", "codigo", "proveedor", "destino", "tipo", "disponible", "fecha_compromiso", "ov",
+TEXTO = ["tarima_id", "codigo", "proveedor", "destino", "tipo", "disponible", "fecha_compromiso", "ov", "ofc", "pais",
          "descripcion", "referencia", "familia"]
 NUMERO = ["peso_bruto", "cajas", "m2", "adu", "meses", "disp", "crit", "urgente"]
 TIPOS = {"REPEDIDO", "BOOKING", "DIRECTA", "MUDANZA"}
@@ -92,7 +92,7 @@ def _json(df: pd.DataFrame) -> list[dict]:
     return [{k: limpio(v) for k, v in r.items()} for r in df.to_dict(orient="records")]
 
 
-def _flota(plan: pd.DataFrame, dias: list[str], tarifas: K.Tarifas, payload: dict):
+def _flota(plan: pd.DataFrame, dias: list[str], tarifas: K.Tarifas, payload: dict, fijos: dict | None = None):
     """Camiones del plan con transportista (más barato primero) y costo. Devuelve plan con la columna transportista,
     la tabla de camiones, el pedido por día/destino/transportista y el log."""
     plan = plan.drop(columns=["transportista"], errors="ignore")
@@ -100,7 +100,7 @@ def _flota(plan: pd.DataFrame, dias: list[str], tarifas: K.Tarifas, payload: dic
     if not len(en):
         return plan.assign(transportista=None), [], [], []
     cm = K.camiones(en, "fecha_plan", ["destino", "camion_plan"])
-    cm, log = F.asignar(cm, payload.get("transportistas"), tarifas, disponibilidad=_disponibilidad(payload))
+    cm, log = F.asignar(cm, payload.get("transportistas"), tarifas, disponibilidad=_disponibilidad(payload), fijos=fijos)
     cm = K.costo_camiones(cm, tarifas)
     plan = plan.merge(cm[["fecha_plan", "destino", "camion_plan", "transportista"]], how="left",
                       on=["fecha_plan", "destino", "camion_plan"])
@@ -121,6 +121,19 @@ def _disponibilidad(payload: dict) -> dict:
     return out
 
 
+def _cuadros(camiones: list[dict], dias: list[str], cupo: dict, p: M.Parametros) -> dict:
+    """Regla 24: cuadros (camiones) de prioridades y de mudanza por día contra el cupo."""
+    op2 = p.cupo_mudanza_operador2 if p.mudanza_activa else 0
+    por_dia = {d: {"prioridad": 0, "mudanza": 0, "cupo": cupo.get(d, p.plataformas_default)} for d in dias}
+    for x in por_dia.values():
+        x["cupo"] += op2 if x["cupo"] else 0
+    for c in camiones:
+        if c["fecha_plan"] in por_dia:
+            por_dia[c["fecha_plan"]]["mudanza" if c["camion_plan"] > M.MUDANZA_DESDE else "prioridad"] += 1
+    return {"cuadros_prioridad": sum(x["prioridad"] for x in por_dia.values()), "cuadros_mudanza": sum(x["mudanza"] for x in por_dia.values()),
+            "por_dia": por_dia}
+
+
 def _cupo_total(payload: dict, dias: list[str]) -> dict:
     ct = payload.get("cupo_total") or {}
     if not isinstance(ct, dict):
@@ -137,24 +150,76 @@ def _cupo_total(payload: dict, dias: list[str]) -> dict:
     return out
 
 
+def _sin_mudanza(total: dict, p: M.Parametros) -> dict:
+    """Regla 25: con la mudanza apagada, el día llega hasta el máximo de prioridades."""
+    if p.mudanza_activa or p.prioridades_max is None:
+        return total
+    p.plataformas_default = min(p.plataformas_default, p.prioridades_max)
+    return {d: min(n, p.prioridades_max) for d, n in total.items()}
+
+
+def _dia_texto(d: str) -> str:
+    f = pd.Timestamp(d)
+    return ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")[f.weekday()] + f" {f.day}"
+
+
+def _desde(payload: dict, dias: list[str]) -> tuple[str | None, list[str]]:
+    """Primer día que se puede planificar a la hora de payload["ahora"] (hora local). Un día se cierra cuando se costea (4 pm del
+    día anterior), pero sigue contando si un plan hecho antes de ese cierre ya le había puesto camiones: así volver a correr el
+    motor hoy no le quita los suyos a hoy. planes_previos: [{en: cuándo se hizo, dias: [fechas con camiones], conserva: [días cerrados
+    que ese plan heredó]}]; conserva hace falta porque la corrida automática borra el borrador que reemplaza.
+    (None, []) = la semana completa: no se mandó la hora, o la semana ya terminó. Lo segundo son los días cerrados que se conservan."""
+    if not payload.get("ahora"):
+        return None, []
+    try:
+        ahora = pd.Timestamp(payload["ahora"])
+        previos = [(pd.Timestamp(x["en"]), x.get("dias") or [], x.get("conserva") or []) for x in payload.get("planes_previos") or []]
+        if ahora.tzinfo or pd.isna(ahora) or any(en.tzinfo or pd.isna(en) for en, _, _ in previos):
+            raise ValueError
+    except (KeyError, TypeError, ValueError):
+        raise ErrorEntrada("La hora de la corrida o la de los planes anteriores no es válida.")
+    hoy = ahora.strftime("%Y-%m-%d")
+    if dias[-1] < hoy:
+        return None, []
+    ya = [d for d in dias if d >= hoy and any(d in cs or (en < M.cierre_dia(d) and d in ds) for en, ds, cs in previos)]
+    abierto = M.primer_dia_abierto(ahora, dias)
+    if not ya and abierto is None:
+        raise ErrorEntrada("Ya no quedan días abiertos en la semana: cada día se cierra a las 4 pm del anterior.")
+    return min(ya + ([abierto] if abierto else [])), [d for d in ya if ahora >= M.cierre_dia(d)]
+
+
 # ---------------------------------------------------------------- operaciones
 def planificar(payload: dict) -> dict:
     """payload: dias, tarimas, parametros, tarifas (catálogo), transportistas, disponibilidad, cortes {ref: fecha}, hasta y uno de:
       cupo_total {fecha: plataformas} -> regla 7: un cupo por día para toda la operación; el motor reparte entre
                                          destinos por prioridad y descuenta las entregas directas (default si no
                                          viene ninguno: parametros.plataformas_default por día);
-      cupos {destino: {fecha: camiones}} -> modo anterior, un cupo por destino (validación S49 con los cupos de Importaciones)."""
+      cupos {destino: {fecha: camiones}} -> modo anterior, un cupo por destino (validación S49 con los cupos de Importaciones).
+    ahora y planes_previos (opcionales): con la semana empezada, solo se planifican los días que todavía se pueden mover (_desde)."""
     dias = payload.get("dias") or []
     if not dias or not all(isinstance(d, str) for d in dias):
         raise ErrorEntrada("Indique los días a planificar (lista de fechas AAAA-MM-DD).")
     dias = sorted(dias)
+    desde, conserva = _desde(payload, dias)
+    abiertos = [d for d in dias if not desde or d >= desde]
     p = _parametros(payload.get("parametros"))
     tarifas = K.Tarifas.desde(payload.get("tarifas"))
     df = _tarimas(payload.get("tarimas"))
+    if not p.mudanza_activa:
+        df = df[df.tipo != "MUDANZA"]
+        if not len(df):
+            raise ErrorEntrada("La semana solo tiene tarimas de mudanza y la mudanza está apagada.")
 
     directas = df[df.tipo == "DIRECTA"]
     red = df[df.tipo != "DIRECTA"]
     partes, log = [], []
+    aviso = []
+    if len(abiertos) < len(dias):
+        aviso.append(f"Se planifica desde el {_dia_texto(desde)}: los días anteriores ya están cerrados")
+        tarde = directas.fecha_compromiso.astype(str) < str(payload["ahora"])[:10]          # no salieron su día: van en el primero abierto
+        if tarde.any():
+            directas = directas.assign(fecha_compromiso=directas.fecha_compromiso.where(~tarde, desde))
+            aviso.append(f"{int(tarde.sum())} tarima/s de entrega directa atrasada pasan al {_dia_texto(desde)}")
     dir_plan = M.armar_directas(directas, p) if len(directas) else pd.DataFrame()
     if len(dir_plan):
         partes.append(dir_plan)
@@ -165,15 +230,15 @@ def planificar(payload: dict) -> dict:
             raise ErrorEntrada(f"Falta el cupo de plataformas para: {', '.join(sin_cupo)}")
         caps = {d: {f: int(n) for f, n in (cupos[d] or {}).items()} for d in sorted(set(red.destino))}
         if len(red):
-            partes.append(M.planificar_red(red, dias, caps, p))
+            partes.append(M.planificar_red(red, abiertos, caps, p))
         modo = "destino"
     else:
-        total = _cupo_total(payload, dias)
+        total = _sin_mudanza(_cupo_total(payload, dias), p)
         fijos = {}
         if len(dir_plan):
             fijos = dir_plan.groupby("fecha_plan").apply(lambda g: g[["destino", "camion_plan"]].drop_duplicates().shape[0]).to_dict()
         if len(red):
-            sub, log = M.planificar_total(red, dias, p, total, fijos)
+            sub, log = M.planificar_total(red, abiertos, p, total, fijos)
             partes.append(sub)
         modo = "total"
     plan = pd.concat(partes, ignore_index=True)
@@ -187,23 +252,33 @@ def planificar(payload: dict) -> dict:
     kp = K.resumen(plan[plan.clase != "DIRECTA"], dias, p, tarifas, payload.get("cortes"), payload.get("hasta"))
     kp["directas_tarimas"] = int((plan.clase == "DIRECTA").sum())
     kp["plataformas"] = len(camiones)
+    if modo == "total":
+        kp.update(_cuadros(camiones, dias, total, p))
     kp["costo_total_q"] = round(sum(c.get("costo_q") or 0 for c in camiones), 2)   # incluye entregas directas
     kp["flete_q"] = round(sum(c.get("flete_q") or 0 for c in camiones), 2)
     kp["por_asignar"] = sum(x["camiones"] for x in pedido if not x["transportista"])
-    return {"plan": _json(plan), "camiones": camiones, "pedido": pedido, "kpis": kp, "log": log + log_f, "modo": modo}
+    if conserva:
+        kp["conserva"] = conserva
+    usados = {"total": {d: total.get(d, p.plataformas_default) for d in dias}} if modo == "total" else cupos
+    return {"plan": _json(plan), "camiones": camiones, "pedido": pedido, "kpis": kp, "log": aviso + log + log_f, "modo": modo, "cupos": usados}
 
 
-def _caps_imprevisto(plan: pd.DataFrame, dias: list[str], destino: str, total: dict, p: M.Parametros) -> dict:
+def _caps_imprevisto(plan: pd.DataFrame, dias: list[str], destino: str, total: dict, p: M.Parametros, mudanza: bool = False) -> dict:
     """Con cupo total: el destino puede usar sus camiones del día más las plataformas libres del día (sin pasar el tope
-    semanal)."""
+    semanal ni, si no es mudanza, los cuadros de prioridades del día). Cuenta solo los camiones de su grupo."""
     en = plan[plan.fecha_plan.isin(dias) & plan.camion_plan.notna()][["fecha_plan", "destino", "camion_plan"]].drop_duplicates()
-    libres_semana = (p.tope_semanal - len(en)) if p.tope_semanal is not None else 10_000
+    op2 = p.cupo_mudanza_operador2 if p.mudanza_activa else 0        # sus cuadros no gastan el cupo del día ni el tope semanal
+    de_op2 = {d: min(op2, int(((en.fecha_plan == d) & (en.camion_plan > M.MUDANZA_DESDE)).sum())) for d in dias}
+    libres_semana = (p.tope_semanal - len(en) + sum(de_op2.values())) if p.tope_semanal is not None else 10_000
     caps = {}
     for d in dias:
         del_dia = en[en.fecha_plan == d]
-        propios = int((del_dia.destino == destino).sum())
-        libres = int(total.get(d, p.plataformas_default)) - len(del_dia)
-        caps[d] = propios + max(0, min(libres, libres_semana))
+        grupo = del_dia[(del_dia.camion_plan > M.MUDANZA_DESDE) == mudanza]
+        propios = int((grupo.destino == destino).sum())
+        libres = int(total.get(d, p.plataformas_default)) - len(del_dia) + de_op2[d]
+        if not mudanza and p.prioridades_max is not None:
+            libres = min(libres, p.prioridades_max - len(grupo))
+        caps[d] = propios + max(0, min(libres, libres_semana)) + (op2 - de_op2[d] if mudanza else 0)
     return caps
 
 
@@ -216,9 +291,8 @@ def imprevisto(payload: dict) -> dict:
     plan = pd.DataFrame(payload.get("plan") or [])
     if plan.empty:
         raise ErrorEntrada("No hay plan sobre el cual insertar el imprevisto.")
-    for c in NUMERO:
-        if c in plan:
-            plan[c] = pd.to_numeric(plan[c], errors="coerce")
+    for c in NUMERO:                                      # la columna que un plan viejo no traiga entra vacía
+        plan[c] = pd.to_numeric(plan[c], errors="coerce") if c in plan else float("nan")
     plan["camion_plan"] = pd.to_numeric(plan.camion_plan, errors="coerce")
     nuevas = _tarimas(payload.get("nuevas"))
     dia = payload.get("dia")
@@ -232,19 +306,36 @@ def imprevisto(payload: dict) -> dict:
     destino = payload.get("destino") or (nuevas.destino.iloc[0] if nuevas.destino.nunique() == 1 else None)
     if destino is None:
         raise ErrorEntrada("Las tarimas del imprevisto van a varios destinos; mándelas por destino.")
+    mudanza = M.es_mudanza(nuevas)
+    if mudanza.any() and not mudanza.all():
+        raise ErrorEntrada("El imprevisto trae mudanza y prioridades; mándelas por separado.")
+    if mudanza.any() and not p.mudanza_activa:
+        raise ErrorEntrada("La mudanza está apagada en este plan. Enciéndala en la pestaña Mudanza y vuelva a correr el motor.")
+    total = None
     cupos = payload.get("cupos") or {}
     if payload.get("cupo_total") or not cupos:
-        p.plataformas_dia = _caps_imprevisto(plan, dias, destino, _cupo_total(payload, dias), p)
+        total = _sin_mudanza(_cupo_total(payload, dias), p)
+        p.plataformas_dia = _caps_imprevisto(plan, dias, destino, total, p, bool(mudanza.all()))
+        meta = p.plataformas_default
         p.plataformas_default = 0
     elif destino in cupos:
         p.plataformas_dia = {f: int(n) for f, n in cupos[destino].items()}
         p.plataformas_default = 0
-    plan, log = M.insertar_imprevisto(plan, nuevas, dia, sig, p, destino=destino, dias_plan=dias)
+    # los camiones que ya tenían transportista se quedan con él (puede tener VOBO pedido); solo se reparten los nuevos
+    fijos = {}
+    if "transportista" in plan:
+        for t in plan[plan.camion_plan.notna() & plan.transportista.notna()].itertuples():
+            if t.transportista:
+                fijos[(str(t.fecha_plan), t.destino, int(t.camion_plan))] = t.transportista
+    cerrados = {(str(c["fecha"]), int(c["camion"])) for c in payload.get("cerrados") or [] if c.get("destino") == destino}
+    plan, log = M.insertar_imprevisto(plan, nuevas, dia, sig, p, destino=destino, dias_plan=dias, cerrados=cerrados)
     plan["camion_plan"] = pd.to_numeric(plan.camion_plan, errors="coerce")
-    plan, camiones, pedido, log_f = _flota(plan, dias, tarifas, payload)
+    plan, camiones, pedido, log_f = _flota(plan, dias, tarifas, payload, fijos)
     kp = K.resumen(plan[plan.clase != "DIRECTA"], dias, p, tarifas, payload.get("cortes"), payload.get("hasta"))
     kp["directas_tarimas"] = int((plan.clase == "DIRECTA").sum())
     kp["plataformas"] = len(camiones)
+    if total is not None:
+        kp.update(_cuadros(camiones, dias, {d: total.get(d, meta) for d in dias}, p))
     kp["costo_total_q"] = round(sum(c.get("costo_q") or 0 for c in camiones), 2)
     kp["flete_q"] = round(sum(c.get("flete_q") or 0 for c in camiones), 2)
     kp["por_asignar"] = sum(x["camiones"] for x in pedido if not x["transportista"])

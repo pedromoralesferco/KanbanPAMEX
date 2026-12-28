@@ -84,6 +84,14 @@ def leer_repedido(archivo, referencia: str, hoja: str | int | None = 0) -> pd.Da
     return df[[c for c in cols if c in df]]
 
 
+def _repartir(cajas: float, n: int) -> list[float]:
+    """Cajas enteras por tarima: 100 en 3 tarimas = 34, 33, 33. SAP factura cajas, no fracciones."""
+    if cajas != int(cajas) or cajas < n:
+        return [round(cajas / n, 2)] * n
+    base, sobra = divmod(int(cajas), n)
+    return [base + (i < sobra) for i in range(n)]
+
+
 def leer_tarimas(archivo, referencia: str, destino: str, disponible: str, pesos: dict | None = None) -> dict:
     """Convierte el repedido en tarimas del contrato del motor: una por pallet, con cajas, m2 y peso repartidos.
 
@@ -117,12 +125,14 @@ def leer_tarimas(archivo, referencia: str, destino: str, disponible: str, pesos:
         elif kg_archivo and abs(kg / kg_archivo - 1) > 0.05:
             corregidos.append({"codigo": r["codigo"], "kg_repedido": round(kg_archivo / n, 1), "kg_real": round(kg / n, 1)})
         marca = " ".join(str(r["marca"] or "").upper().split())
-        for _ in range(n):
+        cajas = _repartir(r["cajas"], n)
+        for c in cajas:
+            parte = c / r["cajas"]
             vistos[r["codigo"]] = vistos.get(r["codigo"], 0) + 1
             filas.append({"tarima_id": f"{destino} {ref} {r['codigo']}-{vistos[r['codigo']]}", "codigo": r["codigo"],
                           "descripcion": " ".join(str(limpio(r.get("descripcion")) or r["codigo"]).split()),
-                          "proveedor": PROVEEDOR.get(marca, marca) or "SIN MARCA", "cajas": round(r["cajas"] / n, 2),
-                          "m2": round(r["m2"] / n, 2) if limpio(r.get("m2")) else None, "peso_bruto": round(kg / n, 2),
+                          "proveedor": PROVEEDOR.get(marca, marca) or "SIN MARCA", "cajas": c,
+                          "m2": round(r["m2"] * parte, 2) if limpio(r.get("m2")) else None, "peso_bruto": round(kg * parte, 2),
                           "destino": destino, "tipo": "REPEDIDO", "referencia": ref, "disponible": disponible,
                           "familia": limpio(r["familia"]), **{c: limpio(r.get(c)) for c in ("adu", "meses", "disp", "crit")},
                           "urgente": int(r["urgente"])})

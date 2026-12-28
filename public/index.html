@@ -31,7 +31,7 @@
   <script src="config.js"></script>
   <script src="comun.js"></script>
   <script>
-    (async () => { if (await Pamex.sesion()) window.location.replace('menu.html'); })();
+    (async () => { if (await Pamex.sesion()) window.location.replace(Pamex.inicio()); })();
     document.getElementById('form-login').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const btn = document.getElementById('btn-entrar');
@@ -46,7 +46,7 @@
         err.hidden = false; btn.disabled = false; btn.textContent = 'Iniciar sesión';
         return;
       }
-      window.location.replace('menu.html');
+      window.location.replace(Pamex.inicio());
     });
   </script>
 </body>

@@ -6,8 +6,9 @@ import os
 import urllib.error
 import urllib.request
 
-SUPABASE_URL = os.environ.get("SUPABASE_URL", "https://bxlmxedecchderpzkqyg.supabase.co")
-SUPABASE_KEY = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_FA1zcW_uLZGX5EvaYgmCUg_PHUIqxRj")
+URL_PUBLICA, LLAVE_PUBLICA = "https://bxlmxedecchderpzkqyg.supabase.co", "sb_publishable_FA1zcW_uLZGX5EvaYgmCUg_PHUIqxRj"   # las de public/config.js
+SUPABASE_URL = os.environ.get("SUPABASE_URL", URL_PUBLICA)
+SUPABASE_KEY = os.environ.get("SUPABASE_PUBLISHABLE_KEY", LLAVE_PUBLICA)
 ROLES = {"lector", "aprobador", "admin"}
 
 
@@ -38,7 +39,8 @@ def rpc_publico(nombre: str, args: dict):
         with urllib.request.urlopen(req, timeout=15) as r:
             return json.loads(r.read() or b"null")
     except urllib.error.HTTPError as e:
-        motivo = {401: "clave del lector no válida", 403: "clave del lector no válida", 404: "falta instalar 09_lectura_automatica.sql"}.get(e.code, f"error {e.code}")
+        motivo = {401: "clave no válida", 403: "clave no válida",
+                  404: "falta instalar " + ("18_motor_automatico.sql" if nombre.startswith("pamex_motor") else "09_lectura_automatica.sql")}.get(e.code, f"error {e.code}")
         raise ErrorBase(f"Supabase rechazó {nombre}: {motivo}.") from None
     except (urllib.error.URLError, TimeoutError, ValueError):
         raise ErrorBase(f"Supabase no respondió a {nombre}.") from None

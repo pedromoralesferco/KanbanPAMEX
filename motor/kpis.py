@@ -182,5 +182,5 @@ def resumen(plan: pd.DataFrame, dias: list[str], p: M.Parametros, tarifas: Tarif
     if "disponible" in plan:
         out.update(servicio(plan, "fecha_plan", dias, p))
     if corte_fecha and hasta and "adu" in plan and plan.adu.notna().any():   # sin ADU no hay con qué simular
-        out["cajas_sin_inventario"] = round(faltantes(en, "fecha_plan", corte_fecha, hasta)[0], 1)
+        out["cajas_sin_inventario"] = round(faltantes(en[en.clase != "MUDANZA"] if "clase" in en else en, "fecha_plan", corte_fecha, hasta)[0], 1)
     return out

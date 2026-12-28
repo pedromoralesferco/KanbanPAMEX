@@ -171,6 +171,7 @@ function cambiarVista(v) {
 
 (async () => {
   const rol = await Pamex.exigirAcceso();
+  try { localStorage.setItem('pamex_modulo', 'kanban.html'); } catch (e) { /* sin almacenamiento */ }
   if (!rol) return;
   document.querySelectorAll('.pestana[data-vista]').forEach(b => b.addEventListener('click', () => cambiarVista(b.dataset.vista)));
   ['buscar', 'filtro-pais', 'filtro-semaforo', 'ocultar-completados'].forEach(id => document.getElementById(id).addEventListener('input', pintarTablero));

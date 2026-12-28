@@ -204,7 +204,7 @@ def de_repedido(nombre: str, datos: bytes, pesos: dict | None, llego: pd.Timesta
 
 
 def de_armado(nombre: str, datos: bytes) -> dict:
-    """Armado de Importaciones → kg reales por caja de cada SKU."""
+    """Armado de Importaciones → kg reales por caja de cada SKU y, por repedido y marca, la OV de GB y la OFC (columna OFERTA)."""
     buf = io.BytesIO(datos)
     base = re.sub(r"\.xlsx$", "", nombre, flags=re.I)
     df = armados.leer_armado(buf, pd.Timestamp.now().year, nombre=base)
@@ -212,7 +212,35 @@ def de_armado(nombre: str, datos: bytes) -> dict:
         raise ValueError(f"«{nombre}» no tiene tarimas con el formato de los armados.")
     d = df[(df.cajas > 0) & (df.peso_bruto > 0) & df.codigo.notna()]
     k = (d.peso_bruto / d.cajas).groupby(d.codigo).median().round(4)
-    return {"archivo": nombre, "tarimas": len(df), "pesos": [{"codigo": c, "kg_caja": float(v)} for c, v in k.items()]}
+    fecha = pd.Timestamp(df.fecha.iloc[0])
+    if fecha > pd.Timestamp.now() + pd.Timedelta(days=60):    # en enero, un armado de diciembre es del año anterior
+        fecha -= pd.DateOffset(years=1)
+    from .salidas import filas_armado
+    camiones = df[["camion", "factura"]].drop_duplicates("camion")
+    return {"archivo": nombre, "tarimas": len(df), "pesos": [{"codigo": c, "kg_caja": float(v)} for c, v in k.items()],
+            "documentos": _documentos(df),
+            "armado": {"fecha": fecha.strftime("%Y-%m-%d"), "transportista": df.transportista.iloc[0], "destino": df.destino.iloc[0],
+                       "entrega": bool(df.entrega.iloc[0]), "filas": filas_armado(df), "camiones": len(camiones),
+                       "con_factura": int(camiones.factura.notna().sum())}}
+
+
+def _documentos(df) -> list[dict]:
+    """En un repedido, cada marca va en una sola OV y una sola OFC. Donde hay varias OV (bookings, entregas directas), la OFC
+    se guarda por OV («OV 4001234»). Si un dato no es número o la pareja se contradice, no se propone nada: lo escribe una
+    persona. El país de una entrega directa no viene en el armado."""
+    d = df[df.ov.fillna("").str.fullmatch(r"\d+") & df.oferta.fillna("").str.fullmatch(r"\d+")].copy()
+    d["pais"] = d.destino.map({"HUB": "GT", "TOTO": "GT"})
+    out, sueltas = [], d[d.referencia.isna()]
+    for (ref, prov), g in d[d.referencia.notna()].groupby(["referencia", "proveedor"]):
+        if len(g[["ov", "oferta"]].drop_duplicates()) == 1 and g.pais.notna().all():
+            out.append({"referencia": ref, "proveedor": prov, "ov": g.ov.iloc[0], "ofc": g.oferta.iloc[0], "pais": "GT"})
+        else:
+            sueltas = pd.concat([sueltas, g])
+    for ov, g in sueltas.groupby("ov"):
+        if g.oferta.nunique() == 1:
+            pais = g.pais.iloc[0] if g.pais.notna().all() else None
+            out.append({"referencia": f"OV {ov}", "proveedor": "*", "ov": ov, "ofc": g.oferta.iloc[0], "pais": pais})
+    return out
 
 
 # ---------------------------------------------------------------- buscar en el buzón

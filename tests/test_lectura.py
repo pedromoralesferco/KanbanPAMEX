@@ -93,7 +93,7 @@ def test_solo_con_la_clave(api, monkeypatch):
     assert llamar(api, CLAVE)[0] == 200 and veces == [CLAVE]
 
 
-@pytest.mark.parametrize("codigo,texto", [(403, "clave del lector"), (404, "09_lectura"), (500, "error 500")])
+@pytest.mark.parametrize("codigo,texto", [(403, "clave no válida"), (404, "09_lectura"), (500, "error 500")])
 def test_errores_de_la_base_sin_la_clave(api, monkeypatch, codigo, texto):
     def falla(req, timeout):
         assert req.get_header("Content-profile") == "public" and req.get_header("Authorization") is None

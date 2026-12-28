@@ -20,6 +20,7 @@ import re
 import pandas as pd
 
 DIAS_SEMANA = {"LUNES", "MARTES", "MIERCOLES", "MIÉRCOLES", "JUEVES", "VIERNES", "SABADO", "SÁBADO", "DOMINGO"}
+NECESARIAS = ("FACTS.", "TARIMAS", "CAJAS", "MT2", "PESO BRUTO", "DESCRIPCCION", "PROVEEDOR", "CODIGO")
 DESTINOS = {"HUB": "HUB", "TOTO": "TOTO", "TOTONICAPAN": "TOTO"}
 _NOMBRE = re.compile(r"^\s*(\d+)\s+(.+?)\s+(" + "|".join(DIAS_SEMANA) + r")\s+(\d{1,2})-(\d{1,2})(.*)$", re.I)
 
@@ -31,6 +32,12 @@ def _cod(x) -> str | None:
     if s.endswith(".0"):
         s = s[:-2]
     return f"{int(s):06d}" if s.isdigit() else s
+
+
+def _doc(x) -> str | None:
+    """Número de documento de SAP tal como se escribe (sin ceros a la izquierda)."""
+    s = "" if x is None or (isinstance(x, float) and pd.isna(x)) else str(x).strip()
+    return (s[:-2] if s.endswith(".0") else s) or None
 
 
 def _num(x) -> float | None:
@@ -83,6 +90,13 @@ def leer_armado(archivo, anio: int, nombre: str | None = None) -> pd.DataFrame:
                 i_cod = cols.get("CODIGO")
                 cols["_REF"] = i_cod + 1 if i_cod is not None and i_cod + 1 < len(txt) \
                     and not txt[i_cod + 1].upper().startswith("COMENT") else None
+                if "PROVEEDOR" not in cols and "PESO NETO" in cols:      # a veces llega sin su título (S52): es la columna que sigue al peso neto
+                    i = cols["PESO NETO"] + 1
+                    if i < len(txt) and not txt[i]:
+                        cols["PROVEEDOR"] = i
+                falta = [c for c in NECESARIAS if c not in cols]
+                if falta:
+                    raise ValueError(f"Al encabezado del camión {camion or 1} le falta la columna {', '.join(falta)}.")
                 continue
             if cols is None or camion is None:
                 continue
@@ -96,8 +110,8 @@ def leer_armado(archivo, anio: int, nombre: str | None = None) -> pd.DataFrame:
                 "hoja": hoja.strip(),
                 "camion": camion,
                 "factura": factura,
-                "oferta": _cod(v[cols["OFERTA"]]) if "OFERTA" in cols else None,
-                "ov": _cod(v[cols["OV"]]) if "OV" in cols else None,
+                "oferta": _doc(v[cols["OFERTA"]]) if "OFERTA" in cols else None,
+                "ov": _doc(v[cols["OV"]]) if "OV" in cols else None,
                 "tarima_id": txt[i_f],
                 "tarimas": n,
                 "cajas": _num(v[cols["CAJAS"]]) or 0.0,
