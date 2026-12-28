@@ -5,8 +5,8 @@ va y de qué fecha, lo dice el comentario de la orden: «REPEDIDO S52 - HUB ESCU
 Lo que ya está armado y todavía no se factura sigue abierto en el BI: `por_armar` lo resta para que el motor no lo proponga otra vez.
 Los pedidos de cliente no entran solos: se despachan cuando Importaciones los pide (imprevisto o booking).
 
-Totonicapán: el consumo y el disponible del BI vienen sumados con los del HUB y sus urgencias se pierden. Mientras el archivo no traiga
-adu_bodega y disponible_bodega, de Toto solo se toman la OV y la OFC, y sus tarimas siguen saliendo del Excel de repedido.
+El consumo y el disponible que publica el BI suman HUB y Totonicapán. La consulta los separa por tienda y por bodega (adu_bodega y
+disponible_bodega). Si el archivo no trae esas columnas, de Toto solo se toman la OV y la OFC: sin separar, sus urgencias se pierden.
 """
 from __future__ import annotations
 
@@ -135,7 +135,7 @@ def leer(filas: list[dict], pesos: dict | None = None) -> dict:
     cargas = [{"destino": d, "referencia": r, "tarimas": c["tarimas"]} for (d, _, r), c in sorted(lineas.items())]
     avisos = []
     if toto:
-        avisos.append(f"Totonicapán: {toto} {'producto sigue' if toto == 1 else 'productos siguen'} con su Excel; el BI todavía no separa su consumo del HUB")
+        avisos.append(f"Totonicapán: {toto} {'producto sigue' if toto == 1 else 'productos siguen'} con su Excel: el archivo no trae adu_bodega ni disponible_bodega")
     if saldos:
         avisos.append("Saldos de menos de media tarima que no se cargan: " + ", ".join(saldos))
     if clientes:

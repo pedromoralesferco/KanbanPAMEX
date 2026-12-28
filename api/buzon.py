@@ -29,8 +29,8 @@ from tools.local.corredor import Base, Corredor, ErrorBase  # noqa: E402
 
 SEGUNDOS = 35                    # después de esto no se abren más correos: lo que falta queda para la próxima vuelta
 DIAS = 4                         # en cada vuelta; la primera, o después de estar apagado, las tres semanas del lector
-# los mismos asuntos que abre outlook.ps1: estatus, repedidos y el hilo de cada armado o VOBO. El resto no se abre
-INTERESA = re.compile(r"ESTATUS|PEDIDO|^\W*((RE|RV|RES|FW|FWD|TR)\s*:\s*)*\d{1,2}\s+[A-Z]", re.I)
+# los mismos asuntos que abre outlook.ps1: estatus, repedidos, booking y el hilo de cada armado o VOBO. El resto no se abre
+INTERESA = re.compile(r"ESTATUS|PEDIDO|CONSOLIDADO (DE )?BOOKING|^\W*((RE|RV|RES|FW|FWD|TR)\s*:\s*)*\d{1,2}\s+[A-Z]", re.I)
 
 
 class BaseNube(Base):
@@ -76,7 +76,7 @@ def conexion(buzon: graph.Buzon, fin: float, listos: dict, corte: dict):
         a = dict(zip(args[::2], args[1::2]))
         if a["-Modo"] == "listar":
             if a["-Desde"] not in guardada:
-                ms = [m for m in buzon.encabezados(a["-Desde"])[::-1] if INTERESA.search(m["asunto"]) and (m["adjuntos"] or "ESTATUS" in m["asunto"].upper())]
+                ms = [m for m in buzon.encabezados(a["-Desde"])[::-1] if INTERESA.search(m["asunto"]) and (m["adjuntos"] or re.search("ESTATUS|BOOKING", m["asunto"], re.I))]
                 with ThreadPoolExecutor(4) as hilos:       # Graph atiende hasta cuatro a la vez por buzón
                     guardada[a["-Desde"]] = list(hilos.map(con_adjuntos, ms))       # del más viejo al más nuevo: si no alcanza el tiempo, faltan los últimos
                 corte["lista"] = guardada[a["-Desde"]]

@@ -14,7 +14,8 @@
 --                           EN PREDIO    aparece en el último estatus que la menciona y no hay estatus de días posteriores
 --                           SIN ESTATUS  está en un armado, pero ningún estatus la menciona
 --   v_desp_tarima_salida  las tarimas de cada semana que ya salieron: misma tarima_id que en el armado, o el mismo corte
---                         (o la misma OV) y código, contadas una a una. El motor no las vuelve a planificar.
+--                         (o la misma OV) y código, contadas una a una. El booking va
+--                         por OV: el armado lo rotula con otra fecha («BOOK 09-12» el del 08/12). El motor no las vuelve a planificar.
 --   desp_guardar_armado, desp_guardar_estatus, desp_marcar_factura
 -- =====================================================================================================
 
@@ -193,11 +194,12 @@ select t.factura, a.fecha_armado, a.transportista, a.destino, a.camion, a.tarima
 create or replace view pamex.v_desp_tarima_salida with (security_invoker = true) as
 with a as (                                            -- tarimas de los camiones que ya salieron
   select x.fecha, x.transportista, x.destino, x.fila, x.camion, x.tarima_id, x.codigo, x.factura, f.estado, f.como, f.salio_el,
-         coalesce(x.referencia, 'OV ' || x.ov) as llave
+         case when upper(x.referencia) like 'BOOK%' and x.ov is not null then 'OV ' || x.ov else coalesce(x.referencia, 'OV ' || x.ov) end as llave
     from pamex.desp_armado x join pamex.v_desp_factura f on f.factura = x.factura
    where f.estado in ('DESPACHADO', 'SALIO', 'ENTREGADO')
 ), t as (
-  select semana, tarima_id, codigo, coalesce(upper(nullif(trim(referencia), '')), 'OV ' || ov) as llave, fuente from pamex.desp_tarima
+  select semana, tarima_id, codigo, case when upper(trim(referencia)) like 'BOOK%' and ov is not null then 'OV ' || ov
+         else coalesce(upper(nullif(trim(referencia), '')), 'OV ' || ov) end as llave, fuente from pamex.desp_tarima
 ), exacta as (                                         -- misma tarima_id (los planes armados desde los armados). Si el armado repite
   select distinct on (t.semana, t.tarima_id)            -- un ID, la otra fila queda para el conteo por corte y código
          t.semana, t.tarima_id, a.fecha, a.transportista, a.destino, a.fila, a.camion, a.factura, a.estado, a.como, a.salio_el, 'tarima' as por

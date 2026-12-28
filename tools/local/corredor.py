@@ -16,7 +16,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
 
-from motor import backlog, entradas, escenarios, facturas, servicio
+from motor import backlog, booking, entradas, escenarios, facturas, servicio
 
 CADA_SEG = 3
 ORDEN = {"facturas": 5, "armado": 0, "documentos": 1, "flota": 1, "estatus": 1, "cupos": 2, "repedido": 3, "backlog": 4, "tarimas": 4}      # los pesos antes que el repedido que los usa
@@ -167,13 +167,13 @@ class Corredor:
             hay = self.b.leer("desp_tarima", select="referencia,fuente", semana=f"eq.{s}", order="tarima_id.asc")
             excel = {t["referencia"] for t in hay if t["fuente"] != backlog.FUENTE}                 # lo que ya entró con el Excel se queda con el Excel
             ts = [t for c in r["cargas"] if c["referencia"] not in excel for t in c["tarimas"]]
-            arm = self.b.leer("desp_armado", select="fecha,ov,referencia,codigo,cajas,factura,tarima_id", destino="eq.HUB", order="fecha.asc,archivo.asc,fila.asc")
+            arm = self.b.leer("desp_armado", select="fecha,ov,referencia,codigo,cajas,factura,tarima_id", destino="in.(HUB,TOTO)", order="fecha.asc,archivo.asc,fila.asc")
             llego = {f["factura"]: f["recibido"] for f in self.b.leer("desp_factura_gb", select="factura,recibido", order="factura.asc")}
             faltan = backlog.numerar(backlog.por_armar(ts, arm, llego, r["momento"]), {a["tarima_id"] for a in arm})
             if faltan or any(t["fuente"] == backlog.FUENTE for t in hay):
                 self.b.rpc("desp_cargar_tarimas", p_semana=s, p_filas=faltan, p_fuente=backlog.FUENTE)
             urg = sum(t["urgente"] for t in faltan)
-            return (f"órdenes abiertas del BI, corte {r['corte'][8:]}/{r['corte'][5:7]}: {len(faltan)} tarimas por armar para el HUB"
+            return (f"órdenes abiertas del BI, corte {r['corte'][8:]}/{r['corte'][5:7]}: {len(faltan)} tarimas por armar"
                     + (f" ({urg} urgentes)" if urg else "") + (f"; otras {len(ts) - len(faltan)} ya van en un armado" if len(ts) > len(faltan) else "") + f" → {s}")
         elif r["tipo"] == "documentos":
             self.b.rpc("desp_guardar_documentos", p_filas=r["filas"], p_fuente=r["nombre"])
@@ -246,7 +246,7 @@ class Corredor:
         if any(r.get("tipo") == "armado" for _, r in res):      # el repedido que llegó junto usa los pesos nuevos
             for _, r in res:
                 pesos.update({p["codigo"]: p["kg_caja"] for p in r.get("pesos", [])})
-            res = [(x, interpretar(x) if r.get("tipo") == "repedido" else r) for x, r in res]
+            res = [(x, interpretar(x) if r.get("tipo") == "repedido" or x[1].startswith(booking.PREFIJO) else r) for x, r in res]
         for (f, n, semana, _), r in sorted(res, key=lambda z: ORDEN.get(z[1].get("tipo"), 9)):
             try:
                 if "error" in r:

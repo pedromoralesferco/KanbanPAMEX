@@ -15,7 +15,7 @@ from motor.web import ErrorBase
 from tools.local.corredor import Base
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PUERTO, CLAVE = 3198, "m" * 64
+PUERTO, CLAVE = int(os.environ.get("PAMEX_PUERTO_PRUEBAS", 3097)) + 101, "m" * 64      # uno por grupo, como en test_escenarios
 URL_BASE = f"http://127.0.0.1:{PUERTO}"
 SEM = "2027-S02"
 AHORA = pd.Timestamp("2027-01-08 10:00")

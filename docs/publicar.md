@@ -37,9 +37,12 @@ Si algo sale mal: apagar los tres relojes (`cron.unschedule`) y volver al despli
 
 | Dato | En la computadora | En la nube |
 |---|---|---|
-| Repedidos, armados, facturas de GB, anulaciones, VOBO enviados y estatus del predio | Solos, del Outlook | Solos, por Graph: `api/buzon.py`, listo y probado con correos inventados. Falta el permiso de TI para probarlo con el buzón real |
+| Repedidos, booking con tabla, armados, facturas de GB, anulaciones, VOBO enviados y estatus del predio | Solos, del Outlook | Solos, por Graph: `api/buzon.py`, listo y probado con correos inventados. Falta el permiso de TI para probarlo con el buzón real |
 | Unidades de los transportistas | A mano en la hoja de ruta | Llegan por Graph como propuesta y una persona las confirma (`api/lectura.py`). Mismo permiso |
-| Órdenes abiertas del BI | Archivo en la carpeta de entradas | No hace falta para lanzar: se arranca con el Excel de repedido. Para reemplazarlo, el BI tiene que entregar la tabla a la base y separar el consumo de Totonicapán |
+| Órdenes abiertas del BI | Archivo en la carpeta de entradas | No hace falta para lanzar: se arranca con el Excel de repedido. La consulta ya separa HUB y Totonicapán. Para que entre sola, la base de la app necesita leer las tablas del BI |
+| Booking que llega como imagen o sin SKU, y entregas directas | A mano, en Entradas | Igual. El de Proyectos entra solo cuando manden la tabla en el correo: basta agregar su remitente en `booking` |
+| Cupo del HUB | A mano (sin dato, la meta del día) | Igual. Falta que el HUB mande una tabla fija |
+| Descarga en destino | Se marca a mano en la hoja de ruta | Igual. Falta que Importaciones mande su control por correo |
 | Borrador del VOBO en Outlook | Botón en la hoja de ruta | **Falta**: solo existe con el Outlook de la computadora |
 | Motor automático | `tools/local/corredor.py` | `api/motor.py`, listo y probado con la base local |
 

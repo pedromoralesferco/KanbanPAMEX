@@ -4,13 +4,13 @@ Planificación lee **un solo buzón**, en **solo lectura**. No depende de la com
 
 | Lectura | Cada | Qué toma | Qué hace |
 |---|---|---|---|
-| `/api/buzon` | 5 minutos | Repedidos, armados, facturas de GB y sus anulaciones, VOBO enviados, estatus del predio | Los carga solos. El motor rehace su borrador; confirmar el plan sigue siendo de una persona |
+| `/api/buzon` | 5 minutos | Repedidos, booking, armados, facturas de GB y sus anulaciones, VOBO enviados, estatus del predio | Los carga solos. El motor rehace su borrador; confirmar el plan sigue siendo de una persona |
 | `/api/lectura` | 30 minutos | Unidades que confirman los transportistas (y repedido y estatus, si la otra está apagada) | Deja propuestas; una persona las confirma |
 
 ## Qué lee y qué no
 
 - De todos los correos del rango (4 o 5 días; tres semanas la primera vez; máximo 14 a mano) lee **asunto, remitente y fecha**.
-- Abre **solo** los que sirven: repedido, estatus y unidades si coinciden remitente **y** asunto (`motor/correo.py`, `clasificar`); y los hilos de cada armado o VOBO, por su asunto («5 LOPEZ HUB LUNES 21-12», «RE: …»), de los que baja el Excel del armado y los PDF de las facturas (`tools/local/outlook.py`). Lo demás no se abre.
+- Abre **solo** los que sirven: repedido, estatus y unidades si coinciden remitente **y** asunto (`motor/correo.py`, `clasificar`); y los hilos de cada armado o VOBO, por su asunto («5 LOPEZ HUB LUNES 21-12», «RE: …»), de los que baja el Excel del armado y los PDF de las facturas (`tools/local/outlook.py`). Del consolidado de booking se lee la tabla del correo original (`motor/booking.py`), si el remitente está en `booking`. Lo demás no se abre.
 - Nunca envía, mueve, marca ni borra: el permiso no lo permite y el código solo hace GET.
 - El correo y sus archivos no se guardan; solo los datos interpretados. Para no repetir, `pamex.desp_buzon` recuerda qué correos ya se cargaron. Los teléfonos se descartan. De los pilotos quedan nombre y licencia (los pide la carta porte); las propuestas solo las ven aprobadores y administradores.
 - Las propuestas también se piden al momento, si un aprobador o administrador presiona **Buscar ahora**.
@@ -59,7 +59,7 @@ Las carga quien administra el proyecto, como *Sensitive*, solo en Production. Nu
 | `MOTOR_CLAVE` | Clave de la carga automática y del motor ([publicar.md](publicar.md)) |
 
 ```json
-{"repedido": ["persona@empresa.com"], "estatus": ["predio@externo.com"], "unidades": {"TRANSPORTISTA": ["operaciones@transportista.com"]}}
+{"repedido": ["persona@empresa.com"], "booking": ["persona@empresa.com"], "estatus": ["predio@externo.com"], "unidades": {"TRANSPORTISTA": ["operaciones@transportista.com"]}}
 ```
 
 El nombre del transportista debe ser el mismo del catálogo (⚙ Ajustes). Para sumar un transportista se edita esta variable y se vuelve a desplegar.

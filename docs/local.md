@@ -8,7 +8,7 @@ Doble clic en **`PlanificacionLocal.cmd`**. La primera vez instala lo necesario 
 
 ## Qué pasa solo
 
-1. **Carpeta de entradas** (`datos_privados/entradas/`): órdenes abiertas del BI (ver abajo), repedidos, armados (de ahí salen el peso real, las OV y OFC de cada lote y la factura de cada camión), correos «Estatus de unidades» del predio (los estatus, armados y repedidos llegan solos del buzón: ver abajo), flota, cupos, documentos o tarimas. Con la factura y los estatus, la pestaña **Hojas de ruta** dice qué camiones ya salieron, y el motor deja de planificar sus tarimas (script `Supabase/12_salidas.sql`). En unos segundos se cargan a su tabla y el archivo pasa a `procesados/`. Si algo no se puede leer, pasa a `con_error/` con un `.txt` que dice por qué. Los formatos están en `_plantillas/`.
+1. **Carpeta de entradas** (`datos_privados/entradas/`): órdenes abiertas del BI (ver abajo), repedidos, armados (de ahí salen el peso real, las OV y OFC de cada lote y la factura de cada camión), correos «Estatus de unidades» del predio (los estatus, armados, repedidos y consolidados de booking llegan solos del buzón: ver abajo), flota, cupos, documentos o tarimas. Con la factura y los estatus, la pestaña **Hojas de ruta** dice qué camiones ya salieron, y el motor deja de planificar sus tarimas (script `Supabase/12_salidas.sql`). En unos segundos se cargan a su tabla y el archivo pasa a `procesados/`. Si algo no se puede leer, pasa a `con_error/` con un `.txt` que dice por qué. Los formatos están en `_plantillas/`.
 2. **Motor**: si cambian tarimas, cupos, flota, tarifas, transportistas, reglas o el propio código del motor, vuelve a armar el plan de la semana (uno solo, el mejor que encuentra) y reemplaza su borrador. Si una persona ya lo ajustó (prioridad o día de un camión), no lo reemplaza: Semana avisa que llegaron datos nuevos y una persona decide si corre el motor. Se revisan la semana actual y las 3 siguientes, más las que ya tengan plan o reciban datos.
 3. **Pantalla**: se actualiza sola. El plan lo confirma una persona; los ajustes a mano quedan en la bitácora, que nunca se borra con un plan.
 
@@ -54,13 +54,13 @@ Los pasos y lo que todavía falta están en [publicar.md](publicar.md).
 
 ## Órdenes abiertas del BI
 
-Por ahora complementan al Excel de repedido del HUB, que sigue mandando; más adelante lo van a reemplazar. La consulta está en `datos_privados/consulta_backlog.sql`; su resultado, en CSV o Excel con los encabezados tal cual, va a la carpeta de entradas (`motor/backlog.py`).
+Por ahora complementan al Excel de repedido, que sigue mandando; más adelante lo van a reemplazar. La consulta está en `datos_privados/consulta_backlog.sql`; su resultado, en CSV o Excel con los encabezados tal cual, va a la carpeta de entradas (`motor/backlog.py`).
 
-- **Qué entra**: las líneas de repedido del HUB todavía abiertas, partidas en tarimas completas. Un saldo de menos de media tarima no se carga y se avisa. Las órdenes de cliente no entran solas.
+- **Qué entra**: las líneas de repedido del HUB y de Totonicapán todavía abiertas, partidas en tarimas completas. Un saldo de menos de media tarima no se carga y se avisa. Las órdenes de cliente no entran solas.
 - **Qué se resta**: lo facturado ya no viene en el BI. Lo que va en un armado sin factura (o con una factura que llegó después del corte) lo resta la app, para no proponerlo dos veces.
 - **Urgencia**: la regla de Resurtido, por meses de cobertura y cajas disponibles, más toda la familia DISTRIBUCION.
 - **Cada archivo reemplaza al anterior.** Si llega el Excel de un repedido, manda el Excel.
-- **Totonicapán** sigue con su Excel: el BI suma su consumo con el del HUB y las urgencias salen mal. Cuando el archivo traiga `adu_bodega` y `disponible_bodega`, entra igual que el HUB, sin cambiar nada más. De Totonicapán sí se toman la OV y la OFC.
+- **HUB y Totonicapán por separado.** El BI publica el consumo y el disponible sumados; la consulta los separa (`adu_bodega`, `disponible_bodega`): el consumo por tienda, con una lista de las que surte Totonicapán, y el disponible por bodega (138 y 67). Si abre una tienda que surte Totonicapán, hay que agregarla a esa lista. Un archivo sin esas dos columnas solo trae de Totonicapán la OV y la OFC.
 
 ## Buzón de Importaciones (Outlook clásico)
 
@@ -76,4 +76,4 @@ Primero mira solo los asuntos y abre únicamente los correos que pueden servir: 
 
 **Transportista a mano e imprevistos.** Un camión sin transportista sale con triángulo rojo: al tocarlo se elige entre los que tienen unidades libres ese día (`desp_asignar_transportista`, script `16_semana.sql`; queda como `ajuste_manual` en la bitácora). El imprevisto se pide con un formulario (qué entra, destino, clase, día, quién lo pide): el motor enseña en la cuadrícula dónde cabe y qué baja, sin tocar los camiones con factura ni cambiar a los transportistas ya asignados. Al guardarlo queda como versión nueva en borrador, hereda el orden de los camiones y sus tarimas se suman a la semana para la siguiente corrida del motor (`desp_ligar_imprevisto`); si ese borrador se descarta, sus tarimas se van con él.
 
-Se configura en `datos_privados/correos/outlook.json` (`{"buzon": "<dirección>"}`) y usa los remitentes de `remitentes.json`. Outlook clásico tiene que estar abierto con ese buzón agregado. Para no leerlo: `--sin-outlook`. Cuando TI dé el permiso de Graph, esto pasa a la nube.
+Se configura en `datos_privados/correos/outlook.json` (`{"buzon": "<dirección>"}`) y usa los remitentes de `remitentes.json` (`repedido`, `booking`, `estatus`, `unidades`). Outlook clásico tiene que estar abierto con ese buzón agregado. Para no leerlo: `--sin-outlook`. Cuando TI dé el permiso de Graph, esto pasa a la nube.

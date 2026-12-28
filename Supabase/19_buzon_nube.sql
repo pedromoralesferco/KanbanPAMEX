@@ -79,7 +79,7 @@ begin
   perform set_config('pamex.motor', pg_current_xact_id()::text, true);
   case p_nombre
     when 'desp_cargar_tarimas' then
-      if coalesce(a ->> 'p_fuente', '') not like 'repedido %' then raise exception 'PAMEX: Del buzón solo entran repedidos.'; end if;
+      if coalesce(a ->> 'p_fuente', '') !~ '^(repedido|booking) ' then raise exception 'PAMEX: Del buzón solo entran repedidos y booking.'; end if;
       n := pamex.desp_cargar_tarimas(a ->> 'p_semana', a -> 'p_filas', a ->> 'p_fuente');
     when 'desp_guardar_pesos'      then n := pamex.desp_guardar_pesos(a -> 'p_filas', a ->> 'p_fuente');
     when 'desp_guardar_documentos' then n := pamex.desp_guardar_documentos(a -> 'p_filas', a ->> 'p_fuente', true);      -- nunca pisa lo que alguien escribió

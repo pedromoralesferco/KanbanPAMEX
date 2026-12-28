@@ -1,7 +1,7 @@
 # Lee un buzón en el Outlook clásico de esta computadora. Nunca envía, mueve, marca ni borra: lo único que crea es un
 # borrador (modo borrador), que una persona revisa y envía.
 # Lo llama tools/local/outlook.py.
-#   listar:   correos recibidos desde -Desde (UTC) que traen adjuntos o dicen ESTATUS en el asunto  → -Salida (JSON)
+#   listar:   correos recibidos desde -Desde (UTC) que traen adjuntos o dicen ESTATUS o BOOKING en el asunto  → -Salida (JSON)
 #   exportar: cuerpo y adjuntos pedidos en -Pedido (JSON)                                          → carpeta -Destino
 #   borrador: abre en pantalla un correo NUEVO sin enviarlo (-Pedido: asunto, patron, html, adjunto). Copia destinatarios,
 #             saludo y «Seguridad:» del último correo enviado cuyo asunto cumple el patrón (si no lo hay, de la última respuesta
@@ -42,8 +42,8 @@ $ns = $ol.GetNamespace('MAPI')
 if ($Modo -eq 'listar') {
   $raiz = Get-Raiz $ns $Buzon
   $d = [datetime]::Parse($Desde).ToUniversalTime().ToString('yyyy-MM-dd HH:mm')
-  $filtro = "@SQL=""urn:schemas:httpmail:datereceived"" >= '$d' AND (""urn:schemas:httpmail:hasattachment"" = 1 OR ""urn:schemas:httpmail:subject"" LIKE '%ESTATUS%')"
-  $interesa = '(?i)ESTATUS|PEDIDO|^\W*((RE|RV|RES|FW|FWD|TR)\s*:\s*)*\d{1,2}\s+[A-Z]'
+  $filtro = "@SQL=""urn:schemas:httpmail:datereceived"" >= '$d' AND (""urn:schemas:httpmail:hasattachment"" = 1 OR ""urn:schemas:httpmail:subject"" LIKE '%ESTATUS%' OR ""urn:schemas:httpmail:subject"" LIKE '%BOOKING%')"
+  $interesa = '(?i)ESTATUS|PEDIDO|CONSOLIDADO (DE )?BOOKING|^\W*((RE|RV|RES|FW|FWD|TR)\s*:\s*)*\d{1,2}\s+[A-Z]'
   $out = New-Object System.Collections.ArrayList
   $pila = New-Object System.Collections.Stack
   $pila.Push($raiz)

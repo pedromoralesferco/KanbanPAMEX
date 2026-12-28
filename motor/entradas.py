@@ -4,10 +4,11 @@
   armado     Excel de Importaciones («5 LOPEZ HUB LUNES 30-11.xlsx»)                               → kg reales por caja, OV y OFC,
                                                                                                     y la factura de cada camión
   estatus    correo «Estatus de unidades» del predio (.msg, .eml, .htm, .mht o .json)                      → qué camiones salieron
+  booking    correo «Consolidado booking …» de Resurtido (booking_….json, lo deja el lector del buzón)  → tarimas
   flota      tabla con fecha, transportista, unidades; o transportistas en filas y fechas en columnas → unidades disponibles
   cupos      tabla con fecha, plataformas, causa                                                  → plataformas por día
   documentos tabla con referencia, proveedor, ov, ofc y, opcional, pais                           → OV de GB y OFC por repedido y marca
-  backlog    órdenes de venta abiertas del BI (motor/backlog.py)                                    → tarimas del HUB por armar, OV y OFC
+  backlog    órdenes de venta abiertas del BI (motor/backlog.py)                                    → tarimas por armar, OV y OFC
   tarimas    tabla con las columnas de la pantalla (booking, directas, mudanza)                    → tarimas
 Las tablas pueden venir en CSV (; o ,) o en Excel. No guarda nada.
 """
@@ -19,7 +20,7 @@ import re
 
 import pandas as pd
 
-from . import backlog, correo, facturas, salidas, unidades
+from . import backlog, booking, correo, facturas, salidas, unidades
 from .escenarios import semana_de
 from .unidades import plano
 
@@ -192,6 +193,8 @@ def interpretar(nombre: str, datos: bytes, pesos: dict | None = None) -> dict:
     ext = nombre.lower().rsplit(".", 1)[-1]
     if ext == "json" and nombre.lower().startswith(facturas.PREFIJO):
         return facturas.interpretar(nombre, datos)
+    if ext == "json" and nombre.lower().startswith(booking.PREFIJO):
+        return booking.interpretar(datos, pesos)
     if ext in salidas.EXTENSIONES:
         r = salidas.de_estatus(nombre, datos)
         return {"tipo": "estatus", **r}
@@ -225,7 +228,7 @@ def interpretar(nombre: str, datos: bytes, pesos: dict | None = None) -> dict:
     if backlog.COLUMNAS <= set(enc):
         r = backlog.leer([dict(zip(enc, f)) for f in filas], pesos)
         ts = [t for c in r["cargas"] for t in c["tarimas"]]
-        return {"tipo": "backlog", **r, "resumen": f"órdenes abiertas del BI, corte {r['corte'][8:]}/{r['corte'][5:7]}: {len(ts)} tarimas del HUB en {len(r['cargas'])} repedidos, "
+        return {"tipo": "backlog", **r, "resumen": f"órdenes abiertas del BI, corte {r['corte'][8:]}/{r['corte'][5:7]}: {len(ts)} tarimas en {len(r['cargas'])} repedidos, "
                                                    f"{sum(t['urgente'] for t in ts)} urgentes, y OV y OFC de {len(r['documentos'])} repedido/marca"}
     if "tarima_id" in enc:
         ts = _tarimas([dict(zip(enc, f)) for f in filas])

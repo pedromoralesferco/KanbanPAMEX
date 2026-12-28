@@ -4,6 +4,7 @@ Cada CADA_MIN minutos lista los correos de las últimas tres semanas (outlook.ps
   - los «Estatus de unidades» del predio (cuerpo del correo, .json),
   - los armados (.xlsx que se llaman «8 EZTIA HUB VIERNES 04-12»), cada versión en el orden en que llegó,
   - los repedidos de Resurtido (.xlsx del correo original «RE-PEDIDO …»),
+  - los consolidados de booking (cuerpo del correo original «Consolidado booking …», .json),
   - las facturas de GB (PDF «10002 HUB.pdf») que el agente manda en el hilo del VOBO: se leen aquí y se deja un
     facturas_….json por correo, con la carta porte y el manifiesto de cada camión.
 Solo lee: no mueve, marca, borra ni envía nada en el buzón. El mismo archivo (mismo contenido) no se trae dos veces.
@@ -24,7 +25,7 @@ import tempfile
 import threading
 from datetime import datetime, timedelta, timezone
 
-from motor import facturas, vobo
+from motor import booking, facturas, vobo
 from motor.correo import destino_de
 from motor.unidades import plano
 
@@ -72,6 +73,10 @@ def que_traer(m: dict, quien: dict) -> tuple[bool, list[dict]]:
         if armado or repedido:
             adj.append(a)
     return estatus, adj
+
+
+def es_booking(m: dict, quien: dict) -> bool:
+    return booking.es_booking(m.get("asunto") or "") and (m.get("remitente") or "").lower().strip() in {c.lower().strip() for c in quien.get("booking") or []}
 
 
 def facturas_de(m: dict) -> list[dict]:
@@ -123,10 +128,11 @@ class LectorOutlook:
                 estatus, adj = que_traer(m, self.quien)
                 base = f"{m['recibido']}|{m.get('remitente', '')}|{m.get('asunto', '')}"
                 p = {"id": m["id"], "almacen": m["almacen"], "cuerpo": None, "adjuntos": []}
-                if estatus and base not in self.memoria["hechos"]:
+                cuerpo = "estatus_" if estatus else booking.PREFIJO if es_booking(m, self.quien) else None
+                if cuerpo and base not in self.memoria["hechos"]:
                     p["cuerpo"] = f"c{len(salen)}.json"
                     fecha = m["recibido"][:19].replace("-", "").replace(":", "").replace("T", "-")
-                    salen.append((base, m["recibido"], p["cuerpo"], f"estatus_{fecha}.json"))
+                    salen.append((base, m["recibido"], p["cuerpo"], f"{cuerpo}{fecha}.json"))
                 for a in adj:
                     llave = f"{base}|{a['nombre']}|{a.get('tam')}"
                     if llave not in self.memoria["hechos"]:
