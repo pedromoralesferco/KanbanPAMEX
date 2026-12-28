@@ -31,6 +31,7 @@ sys.path.insert(0, RAIZ)
 from api import correo as C  # noqa: E402
 from api import lectura as L  # noqa: E402
 from api import planificar as F  # noqa: E402
+from api import vobo as V  # noqa: E402
 from motor import servicio, web  # noqa: E402
 from tools.local.compartir import Compartir  # noqa: E402
 from tools.local import outlook, vobo  # noqa: E402
@@ -262,11 +263,13 @@ class Manejador(SimpleHTTPRequestHandler):
             return self._json(200, leer_automatico(json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))))
         if self.path == "/api/lectura":      # exige LECTOR_CLAVE también en local
             return L.handler.do_POST(self)
-        modulo = {"/api/planificar": F, "/api/correo": C}.get(self.path)
+        modulo = {"/api/planificar": F, "/api/correo": C, "/api/vobo": V}.get(self.path)
         if modulo is None:
             return self._json(404, {"error": "No existe."})
         if not SIMULADO:                     # mismo comportamiento que en Vercel
             return modulo.handler.do_POST(self)
+        if modulo is V:
+            return self._json(400, {"error": "El VOBO necesita la base: use --local."})
         payload = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
         if modulo is C:
             codigo, r = C.ejecutar(payload)

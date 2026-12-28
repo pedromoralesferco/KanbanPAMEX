@@ -16,19 +16,7 @@ from tools.local import outlook
 
 def pedir(b, plan_id: int, fecha: str, destino: str, transportista: str, buzon: str, carpeta: str, correr=outlook._powershell) -> dict:
     """b: corredor.Base con la sesión de quien pide (así se respetan los permisos)."""
-    filtro = {"plan_id": f"eq.{int(plan_id)}", "fecha_plan": f"eq.{fecha}", "destino": f"eq.{destino}"}
-    plan = b.leer("desp_plan", id=f"eq.{int(plan_id)}")
-    if not plan:
-        raise ValueError("No existe el plan.")
-    if plan[0].get("estado") != "confirmado":
-        raise ValueError("Primero confirme el plan: el VOBO se pide con el plan que se va a despachar.")
-    lineas = b.leer("v_desp_lote", plan_id=f"eq.{int(plan_id)}", fecha=f"eq.{fecha}", destino=f"eq.{destino}")
-    docs = {(l["fecha"], l["destino"], int(l["camion"]), l["itemcode"]): (l["ov_gb"], l["ofc_destino"]) for l in lineas}
-    g = next((x for x in vobo.grupos(b.leer("desp_plan_tarima", **filtro), docs) if (x["transportista"] or "") == transportista.upper()), None)
-    if not g:
-        raise ValueError("Esa hoja de ruta ya no está en el plan.")
-    if not g["transportista"] or g["transportista"] == "POR ASIGNAR":
-        raise ValueError("La hoja de ruta no tiene transportista.")
+    g = vobo.hoja(b, plan_id, fecha, destino, transportista)
     os.makedirs(carpeta, exist_ok=True)
     archivo = os.path.join(carpeta, g["nombre"] + ".xlsx")
     with open(archivo, "wb") as f:

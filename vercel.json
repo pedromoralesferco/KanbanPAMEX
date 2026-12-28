@@ -20,6 +20,7 @@
     "api/correo.py": { "maxDuration": 60, "memory": 1024, "includeFiles": "motor/**" },
     "api/motor.py": { "maxDuration": 60, "memory": 1024, "includeFiles": "motor/**" },
     "api/buzon.py": { "maxDuration": 60, "memory": 1024, "includeFiles": "{motor/**,tools/__init__.py,tools/local/*.py}" },
+    "api/vobo.py": { "maxDuration": 60, "memory": 1024, "includeFiles": "{motor/**,tools/__init__.py,tools/local/*.py}" },
     "api/lectura.py": { "maxDuration": 60, "memory": 1024, "includeFiles": "motor/**" }
   }
 }

@@ -153,6 +153,16 @@
     </div>
   </dialog>
 
+  <!-- VOBO: cómo queda antes de pedirlo -->
+  <dialog id="dlg-vobo" class="detalle" aria-labelledby="vobo-titulo">
+    <div class="detalle-cabeza">
+      <div><h2 id="vobo-titulo"></h2><div id="vobo-sub" class="det-sub"></div></div>
+      <button class="btn btn-sutil" onclick="document.getElementById('dlg-vobo').close()">Cerrar</button>
+    </div>
+    <div id="vobo-cuerpo"></div>
+    <footer class="vb-pie"><span id="vobo-nota"></span><span class="sm-acciones"><button type="button" class="btn" id="vobo-excel">Descargar Excel</button><button type="button" class="btn btn-primario" id="vobo-correo">Abrir correo</button></span></footer>
+  </dialog>
+
   <!-- unidades de un pedido -->
   <dialog id="dlg-unidades" class="detalle">
     <div class="detalle-cabeza">
@@ -202,6 +212,7 @@
   <script src="planificacion_lotes.js"></script>
   <script src="planificacion_mudanza.js"></script>
   <script src="planificacion_salidas.js"></script>
+  <script src="planificacion_vobo.js"></script>
   <script src="planificacion_hojas.js"></script>
   <script src="planificacion_prioridad.js"></script>
   <script src="planificacion_semana.js"></script>

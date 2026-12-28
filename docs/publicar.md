@@ -43,7 +43,8 @@ Si algo sale mal: apagar los tres relojes (`cron.unschedule`) y volver al despli
 | Booking que llega como imagen o sin SKU, y entregas directas | A mano, en Entradas | Igual. El de Proyectos entra solo cuando manden la tabla en el correo: basta agregar su remitente en `booking` |
 | Cupo del HUB | A mano (sin dato, la meta del día) | Igual. Falta que el HUB mande una tabla fija |
 | Descarga en destino | Se marca a mano en la hoja de ruta | Igual. Falta que Importaciones mande su control por correo |
-| Borrador del VOBO en Outlook | Botón en la hoja de ruta | **Falta**: solo existe con el Outlook de la computadora |
+| Correo del VOBO | «Pedir VOBO» en la hoja de ruta: vista previa y borrador en Outlook con el Excel adjunto | Igual, con `api/vobo.py`: vista previa, descarga del Excel y correo ya escrito (la persona adjunta el Excel y envía). Los destinatarios y la seguridad salen del último VOBO, cuando esté el permiso del buzón |
+| Cuentas de las personas | No hacen falta | Correo y contraseña. Quien administra Supabase crea cada cuenta con contraseña temporal (*Authentication → Users → Add user*, con el correo ya confirmado) y la página pide cambiarla al entrar. No usar *Invite user*: el correo propio de Supabase solo llega a su equipo, hasta 2 por hora, y Microsoft puede gastar el enlace al revisarlo |
 | Motor automático | `tools/local/corredor.py` | `api/motor.py`, listo y probado con la base local |
 
 Sin armados ni facturas, las hojas de ruta no avanzan solas. Por eso conviene publicar cuando esté el permiso del buzón, no antes.

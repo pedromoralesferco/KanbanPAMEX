@@ -73,13 +73,6 @@ function facturasHoja(h) {                               // las del PDF y las qu
   });
   return [...m.values()];
 }
-async function pedirVobo(h) {                           // abre el borrador en Outlook, sin enviarlo
-  const s = (await sb.auth.getSession()).data.session;
-  const r = await fetch('/dev/vobo', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Pamex': '1', 'Authorization': 'Bearer ' + (s ? s.access_token : '') },
-    body: JSON.stringify({ plan_id: P.plan.id, fecha: h.fecha, destino: h.destino, transportista: h.transportista }) });
-  const j = await r.json(); if (!r.ok) throw new Error(j.error || 'No se pudo abrir el borrador.');
-  return j;
-}
 
 function lotesDelPlan() {                               // una entrada por cuadro
   const m = new Map();

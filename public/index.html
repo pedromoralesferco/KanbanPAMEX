@@ -24,20 +24,61 @@
         <button type="submit" class="btn btn-primario" id="btn-entrar">Iniciar sesión</button>
         <p id="error-login" class="error-login" hidden></p>
       </form>
-      <p class="nota">El acceso es solo por invitación. Si no tiene usuario, pídalo al administrador del módulo.</p>
+      <form id="form-clave" autocomplete="on" hidden>
+        <p id="clave-dice" class="nota"></p>
+        <input type="email" id="clave-email" autocomplete="username" hidden>
+        <label for="clave-nueva">Contraseña nueva</label>
+        <input type="password" id="clave-nueva" required minlength="8" autocomplete="new-password" aria-describedby="clave-regla">
+        <p id="clave-regla" class="nota">Al menos 8 caracteres.</p>
+        <label for="clave-otra">Repítala</label>
+        <input type="password" id="clave-otra" required minlength="8" autocomplete="new-password">
+        <button type="submit" class="btn btn-primario" id="btn-clave">Guardar contraseña</button>
+        <button type="button" class="btn btn-sutil" id="btn-luego">Ahora no</button>
+        <p id="error-clave" class="error-login" role="alert" hidden></p>
+      </form>
+      <p class="nota" id="nota-acceso">Si no tiene usuario u olvidó su contraseña, pídala al administrador del módulo.</p>
     </div>
   </main>
+  <script>const ENLACE = new URLSearchParams(location.hash.slice(1));   // un enlace de Supabase trae su tipo aquí; la librería lo borra al leerlo
+  </script>
   <script src="supabase.min.js"></script>
   <script src="config.js"></script>
   <script src="comun.js"></script>
   <script>
-    (async () => { if (await Pamex.sesion()) window.location.replace(Pamex.inicio()); })();
+    const el = id => document.getElementById(id);
+    const decir = (id, txt) => { el(id).textContent = txt; el(id).hidden = !txt; };
+    // Con clave temporal (o al pedir cambiarla) la persona pone la suya. clave_propia queda en su usuario para no volver a preguntar.
+    function pedirClave(s, dice) {
+      el('form-login').hidden = el('nota-acceso').hidden = true; el('form-clave').hidden = false;
+      el('clave-dice').textContent = dice; el('clave-email').value = s.user.email; el('clave-nueva').focus();
+    }
+    const DE_ENLACE = ['invite', 'recovery', 'signup', 'magiclink'].includes(ENLACE.get('type'));
+    (async () => {
+      if (ENLACE.get('error')) { decir('error-login', 'Ese enlace ya se usó o venció. Pida al administrador una contraseña temporal.'); return; }
+      const s = await Pamex.sesion(); if (!s) return;
+      if (DE_ENLACE) pedirClave(s, 'Ponga la contraseña con la que va a entrar.');
+      else if (new URLSearchParams(location.search).has('clave')) pedirClave(s, 'Cambie la contraseña de ' + s.user.email + '.');
+      else window.location.replace(Pamex.inicio());
+    })();
+    el('btn-luego').addEventListener('click', () => window.location.replace(Pamex.inicio()));
+    el('form-clave').addEventListener('submit', async (ev) => {
+      ev.preventDefault(); decir('error-clave', '');
+      if (el('clave-nueva').value !== el('clave-otra').value) { decir('error-clave', 'Las dos contraseñas no son iguales.'); return; }
+      el('btn-clave').disabled = true;
+      const { error } = await sb.auth.updateUser({ password: el('clave-nueva').value, data: { clave_propia: true } });
+      if (error) {
+        decir('error-clave', /different from the old/i.test(error.message) ? 'Use una contraseña distinta de la anterior.' : /weak|at least|should contain/i.test(error.message) ? 'Esa contraseña es muy débil. Use más caracteres, con letras y números.'
+          : /reauth/i.test(error.message) ? 'Por seguridad, salga, vuelva a entrar y cámbiela.' : Pamex.error(error));
+        el('btn-clave').disabled = false; return;
+      }
+      window.location.replace(Pamex.inicio());
+    });
     document.getElementById('form-login').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const btn = document.getElementById('btn-entrar');
       const err = document.getElementById('error-login');
       err.hidden = true; btn.disabled = true; btn.textContent = 'Ingresando...';
-      const { error } = await sb.auth.signInWithPassword({
+      const { data, error } = await sb.auth.signInWithPassword({
         email: document.getElementById('email').value.trim(),
         password: document.getElementById('clave').value
       });
@@ -46,6 +87,7 @@
         err.hidden = false; btn.disabled = false; btn.textContent = 'Iniciar sesión';
         return;
       }
+      if (!((data.user || {}).user_metadata || {}).clave_propia) { pedirClave(data.session, 'Entró con una contraseña temporal o que le dieron. Ponga una que solo usted sepa.'); return; }
       window.location.replace(Pamex.inicio());
     });
   </script>

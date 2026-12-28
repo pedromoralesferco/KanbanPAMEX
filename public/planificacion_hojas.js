@@ -7,7 +7,7 @@
 'use strict';
 
 const PASOS = ['Propuesta', 'VOBO pedido', 'Facturada', 'En predio', 'Despachada', 'Entregada'];
-// dia: fecha o 'todo'; fase: null o lo que se está preguntando abajo ('vobo', 'entrega', 'despacho', 'quitar')
+// dia: fecha o 'todo'; fase: null o lo que se está preguntando abajo ('entrega', 'despacho', 'quitar')
 const HR = { dia: null, q: '', anul: false, sel: null, abierto: null, fase: null, objetivo: [], fecha: null, nota: '', tar: false, msj: null, antes: null, ocupado: null };
 
 // ---------------------------------------------------------------- los datos: un camión por hoja, con su lote, su VOBO y sus facturas
@@ -76,7 +76,7 @@ function situacionAnulada(f) {
 function historialHoja(h) {
   const ev = []; const una = h.fs.length === 1; const la = f => una ? 'la factura' : 'la ' + f.factura;
   const v = h.vobo; const quien = e => e && e !== 'local@pamex' ? '. ' + e : '';
-  if (v && v.borrador_en) ev.push([v.borrador_en, 'Se abrió el borrador del VOBO' + quien(v.borrador_email)]);
+  if (v && v.borrador_en) ev.push([v.borrador_en, 'Se abrió el correo del VOBO' + quien(v.borrador_email)]);
   if (v && v.enviado_en) ev.push([v.enviado_en, 'Se pidió el VOBO a ' + h.transportista]);
   h.fs.forEach(f => {
     if (f.recibido) ev.push([f.recibido, 'Llegó la factura ' + f.factura]);
@@ -105,7 +105,7 @@ const cuandoCorto = s => { const p = partesGT(s); return cortoDia(p.dia).toLower
 const horaCelda = (s, dia) => { if (!s) return ''; const p = partesGT(s); return p.dia === dia ? p.hora : cortoDia(p.dia).toLowerCase() + ' ' + p.hora; };
 
 // ---------------------------------------------------------------- qué se puede hacer
-const puedeVobo = () => !!(window.PAMEX_LOCAL && escribe() && P.plan && P.plan.estado === 'confirmado');
+const puedeVobo = () => !!(escribe() && P.plan && P.plan.estado === 'confirmado');
 const vaEnVobo = h => h.camion && !h.sinTr && h.paso === 0 && !pasado(h.fecha);
 const hermanos = (hs, h) => hs.filter(x => x.grupo === h.grupo && vaEnVobo(x));
 const marcables = (h, que) => h.fs.filter(f => f.v && (que === 'entrega' ? f.v.estado !== 'ENTREGADO' : ['EN PREDIO', 'SIN ESTATUS'].includes(f.v.estado)));
@@ -157,8 +157,8 @@ function celdasHoja(h, hs) {                              // VOBO, factura, en p
   const salio4 = min('salio_el', true); const horas = h.fs.map(f => f.v && f.v.como === 'correo' && f.v.hora_despacho).filter(Boolean); const como = h.fs.map(f => f.v && f.v.como);
   const ent = min('entregado', true); const faltan = h.fs.filter(f => f.etapa < 3).length;
   return [
-    cel(1, h.paso >= 1 ? v.enviado_en ? horaCelda(v.enviado_en, h.fecha) : '' : v.borrador_en && h.camion ? 'Borrador abierto' : her.length && !primero && puedeVobo() ? 'En el mismo correo' : '',
-      doc && h.paso === 0 ? { aviso: doc.txt } : primero && puedeVobo() ? { accion: 'vobo', dice: v.borrador_en ? 'Abrir otro' : 'Pedir VOBO', ayuda: 'Un solo correo por transportista, destino y día' } : {}),
+    cel(1, h.paso >= 1 ? v.enviado_en ? horaCelda(v.enviado_en, h.fecha) : '' : v.borrador_en && h.camion ? (primero && puedeVobo() ? '' : 'Correo abierto') : her.length && !primero && puedeVobo() ? 'En el mismo correo' : '',
+      doc && h.paso === 0 ? { aviso: doc.txt } : primero && puedeVobo() ? { accion: 'vobo', dice: v.borrador_en ? 'Ver correo' : 'Pedir VOBO', ayuda: (v.borrador_en ? 'El correo ya se abrió; falta enviarlo. ' : '') + 'Un solo correo por transportista, destino y día' } : {}),
     cel(2, h.paso >= 2 ? horaCelda(h.fs.map(f => f.recibido).filter(Boolean).sort().pop(), h.fecha) : espera(2), { nums: h.fs.map(f => f.factura), viejas: h.anul.map(f => f.factura) }),
     cel(3, h.paso >= 3 ? horaCelda(min('primera_vez') || min('ultima_vez'), h.fecha) || 'Sin reporte' : espera(3), anul ? { aviso: 'Reporta ' + anul.factura } : {}),
     cel(4, h.paso >= 4 && salio4 ? (salio4 === h.fecha ? '' : cortoDia(salio4).toLowerCase() + ' ') + (como.includes('deducido') ? '' : horas.sort().pop() || (salio4 === h.fecha ? 'Sí' : '')) + (como.includes('deducido') ? (salio4 === h.fecha ? 'Ese día' : '') + ' (deducido)' : '') : espera(4)),
@@ -219,7 +219,7 @@ function pintarPanelHoja(h, hs) {
     '<div class="hr-parte"><b>Historial</b><ul class="hr-hist">' + historialHoja(h).map(e => '<li><span>' + esc(e.cuando) + '</span><span>' + esc(e.que) + '</span></li>').join('') + '</ul></div>' +
     '<div class="sm-filas">' + (ed && marcables(h, 'despacho').length ? b('despacho', 'Marcar despachada a mano') : '') + (ed && h.paso >= 2 && h.paso < 5 ? b('entrega', 'Marcar entregada') : '') + (ed && aMano ? b('quitar', 'Quitar lo marcado a mano') : '') +
     (h.camion ? '<button type="button" data-hr="tarimas" data-foco="hr-tarimas" aria-expanded="' + HR.tar + '">' + (HR.tar ? 'Ocultar tarimas' : 'Ver tarimas') + '</button>' + (HR.tar ? tarimasPorArticulo(h.cam.tarimas) : '') + b('semana', 'Ver en la semana') : '') +
-    (h.camion && puedeVobo() && h.paso === 1 ? b('vobo', 'Abrir otro borrador de VOBO') : '') +
+    (h.camion && puedeVobo() && h.paso === 1 ? b('vobo', 'Ver el correo del VOBO') : '') +
     (h.lote && completo(h.lote) && P.plan.estado === 'confirmado' && !window.PAMEX_INVITADO ? b('lote', 'Descargar su lote') : '') + '</div></div>';
   a.firstChild.scrollTop = estaba === h.k ? y : 0;
   if (estaba !== h.k && window.innerWidth <= 1180) requestAnimationFrame(() => a.scrollIntoView({ block: 'start', behavior: 'smooth' }));
@@ -242,6 +242,7 @@ function avisarHojas(txt, mal) {
 }
 function preguntar(que, hs) {
   if (HR.ocupado || !hs.length) return;
+  if (que === 'vobo') { verVobo(hs[0]); return; }       // con vista previa (planificacion_vobo.js)
   Object.assign(HR, { fase: que, objetivo: hs.map(h => h.k), fecha: que === 'entrega' || que === 'despacho' ? hoyIso() : null, nota: '', msj: null, antes: null, abierto: null }); pintarHojasRuta();
 }
 function mensajeHojas(hs, ver, junto) {
@@ -252,7 +253,6 @@ function mensajeHojas(hs, ver, junto) {
   const pend = ver.filter(h => vaEnVobo(h)); const n = ver.filter(h => h.paso === 4).length;
   if (n) return (n === ver.length ? n === 1 ? 'El camión del día ya salió. ' : 'Los ' + n + ' camiones del día ya salieron. ' : '') + 'Falta marcar la entrega de ' + n + '.';
   if (pend.length && P.plan && P.plan.estado !== 'confirmado') return 'El VOBO se pide con el plan confirmado. Este todavía es un borrador.';
-  if (pend.length && !puedeVobo() && escribe()) return 'El VOBO se pide desde la computadora que tiene el Outlook de Importaciones.';
   return predio;
 }
 function pintarPieHojas(hs, ver, junto) {
@@ -260,11 +260,7 @@ function pintarPieHojas(hs, ver, junto) {
   const b = (que, txt, cl, extra) => '<button type="button" class="btn ' + (cl || '') + '" data-hp="' + que + '" data-foco="hp-' + que + '"' + (extra || '') + '>' + txt + '</button>'; const h0 = ob[0]; const n = ob.length; const de = h0 ? h0.nombre : '';
   let txt = '', h = '';
   if (HR.ocupado) txt = HR.ocupado;
-  else if (HR.fase === 'vobo') {
-    const mal = ob.filter(x => x.incompleto).length; const ya = h0.vobo && h0.vobo.enviado_en;
-    txt = (ya ? 'Ese VOBO ya se pidió el ' + cuandoCorto(ya) + '. ' : '') + 'El correo a ' + h0.transportista + ' lleva ' + (h0.de === 1 ? 'el camión' : 'los ' + h0.de + ' camiones') + ' de ' + h0.destino + ' del ' + enTexto(h0.fecha) + '. Se abre en Outlook sin enviarse.' + (mal ? ' A ' + mal + ' le falta OV u OFC.' : '');
-    h = b('dejar', 'Todavía no') + b('si-vobo', 'Abrir borrador', 'btn-primario');
-  } else if (HR.fase === 'entrega' || HR.fase === 'despacho') {
+  else if (HR.fase === 'entrega' || HR.fase === 'despacho') {
     const en = HR.fase === 'entrega';
     txt = n === 1 ? '¿Cuándo ' + (en ? 'se entregó ' : 'salió de México ') + de + '?' : '¿Cuándo se entregaron los ' + n + ' camiones?';
     h = '<label class="hr-fecha">' + (en ? 'Día de entrega' : 'Día de salida') + '<input type="date" id="hr-fecha" data-foco="hr-fecha" value="' + HR.fecha + '" max="' + hoyIso() + '"></label><input type="text" id="hr-nota" data-foco="hr-nota" maxlength="200" aria-label="Quién confirmó" placeholder="Quién confirmó (opcional)" value="' + esc(HR.nota) + '">' +
@@ -283,7 +279,6 @@ function pintarPieHojas(hs, ver, junto) {
   pie.querySelectorAll('[data-hp]').forEach(x => x.addEventListener('click', () => {
     const que = x.dataset.hp;
     if (que === 'dejar') { HR.fase = null; pintarHojasRuta(); }
-    else if (que === 'si-vobo') abrirVobo(h0);
     else if (que === 'si-marcar') marcarHojas(ob, HR.fase);
     else if (que === 'si-quitar') marcarHojas(ob, 'quitar');
     else if (que === 'deshacer') deshacerMarca();
@@ -299,10 +294,6 @@ async function hacerEnHojas(txt, hacer) {                 // una cosa a la vez, 
   let fin = null; try { fin = await hacer(); } catch (e) { fin = { txt: Pamex.error(e), mal: true }; }
   HR.ocupado = null; HR.fase = null; avisarHojas(fin.txt, fin.mal);
 }
-const abrirVobo = h => hacerEnHojas('Abriendo Outlook…', async () => {
-  const j = await pedirVobo(h.grupo); await cargarLotes();
-  return { txt: 'Borrador abierto en Outlook con ' + cuantos(j.destinatarios, 'destinatario', 'destinatarios') + '. Al enviarlo, la hoja cambia sola.' + (j.avisos.length ? ' ' + j.avisos.join(' ') : ''), mal: j.avisos.length > 0 };
-});
 const guardarMarca = async m => { const { error } = await sb.rpc('desp_marcar_factura', { p_factura: m.factura, p_despachado: m.despachado, p_entregado: m.entregado, p_nota: m.nota }); if (error) throw error; };
 const releerMarcas = async () => { await cargarSalidas(); pintarEntradas(); pintarPlan(); cargarBitacora(); };
 function marcarHojas(hs, que) {

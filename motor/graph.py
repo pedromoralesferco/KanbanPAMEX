@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -91,6 +92,15 @@ class Buzon:
             if not url:
                 return out
         raise ErrorGraph("Hay demasiados correos en ese rango; busque menos días.")
+
+    def por_asunto(self, palabras: str) -> list[dict]:
+        """Los últimos correos con esas palabras en el asunto, con sus destinatarios (sin el cuerpo). Del más nuevo al más viejo."""
+        limpio = " AND ".join("subject:" + p for p in re.findall(r"\w+", palabras))
+        q = urllib.parse.urlencode({"$search": f'"{limpio}"', "$top": "50", "$select": "id,subject,from,receivedDateTime,toRecipients,ccRecipients,isDraft"})
+        dirs = lambda xs: [((x.get("emailAddress") or {}).get("address") or "").strip() for x in xs or []]  # noqa: E731
+        return [{"id": m["id"], "asunto": m.get("subject") or "", "recibido": m["receivedDateTime"], "remitente": dirs([m.get("from") or {}])[0].lower(),
+                 "para": [d for d in dirs(m.get("toRecipients")) if d], "cc": [d for d in dirs(m.get("ccRecipients")) if d]}
+                for m in json.loads(self._get(self._ruta("messages") + "?" + q, "buscar el VOBO anterior")).get("value", []) if not m.get("isDraft")]
 
     def cuerpo(self, id_: str) -> str:
         """HTML de lo que escribió el remitente en ESTE correo, sin el hilo citado (uniqueBody)."""

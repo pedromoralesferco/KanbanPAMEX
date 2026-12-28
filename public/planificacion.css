@@ -311,3 +311,20 @@ body.invitado .sm-cabeza { padding-bottom: 10px; } body.invitado .barra { justif
   .sm-pie:not(.en-pie) { padding: 8px 14px; } .en-pie-barra { padding: 8px 14px; } .en-pie-barra > span:first-child { flex-basis: 100%; } .sm-pie > span:first-child { flex-basis: 100%; } .sm-acciones { flex: 1 1 0; } .sm-acciones .btn { flex: 1 1 auto; padding: 0 10px; } #pie-motivo { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .sm-tarjeta { transition: none; } }
+
+/* ---------------- VOBO: vista previa del correo y del armado */
+#vobo-cuerpo { padding: 10px 20px 20px; }
+.vb-avisos { list-style: none; margin: 0 0 16px; padding: 10px 12px; background: #FBF6E8; display: grid; gap: 6px; }
+.vb-avisos li { display: flex; gap: 8px; align-items: flex-start; }
+.vb-dos { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 28px; }
+.vb-dos h3 { margin: 0 0 10px; font-size: 16px; overflow-wrap: anywhere; }
+.vb-dos dl { margin: 0 0 12px; display: grid; gap: 8px; }
+.vb-dos dt { color: #6E6035; font-size: 13px; }
+.vb-dos dd { margin: 0; overflow-wrap: anywhere; }
+.vb-dos pre { margin: 0; padding: 14px; background: #FBF6E8; border: 1px solid #E8E0CC; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.vb-camion + .vb-camion { margin-top: 18px; }
+.vb-camion h4 { margin: 0 0 6px; font-size: 15px; }
+.vb-camion h4 span { font-weight: 400; color: #595959; }
+.vb-camion .tabla-envoltura { margin: 0; }
+.vb-pie { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 20px; background: #fff; border-top: 1px solid #101820; }
+@media (max-width: 860px) { .vb-dos { grid-template-columns: minmax(0, 1fr); } }

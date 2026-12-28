@@ -50,7 +50,7 @@ function fraseEvento(e, xs) {                            // [qué cambió, detal
       return [mov ? d.destino + ': del ' + f + ', ' + pr(d.orden_antes) + ', al ' + enTexto(d.fecha_nueva) + ', ' + pr(d.orden) : d.destino + ', ' + f + ': de ' + pr(d.orden_antes) + ' a ' + d.orden, [d.tarimas ? cuantos(d.tarimas, 'tarima', 'tarimas') : '', ac.length ? 'Para hacerle lugar, ' + lista(ac) : '', ...(d.avisos || [])].filter(Boolean).join('. ')];
     }
     case 'ajuste_manual': return [d.transportista ? d.transportista + ' lleva ' + llamado(d.fecha, d.camion) + ' el ' + f : 'Cambio a mano en el plan' + (v ? ' v' + v : ''), d.transportista ? (d.transportista_antes ? 'Antes era de ' + d.transportista_antes : 'No tenía transportista') : ''];
-    case 'vobo': return [d.enviado ? 'VOBO pedido' : 'Borrador de VOBO abierto en Outlook', sinRe(d.enviado || d.borrador)];
+    case 'vobo': return [d.enviado ? 'VOBO pedido' : 'Correo de VOBO abierto', sinRe(d.enviado || d.borrador)];
     case 'salida':
       if (d.armado) return ['Armado cargado', d.armado + ', ' + cuantos(d.tarimas, 'tarima', 'tarimas')]; if (d.estatus) return ['Estatus del predio cargado', cuantos(d.camiones, 'camión', 'camiones')]; if (d.asunto || d.facturas) return [cuantos(d.facturas, 'factura cargada', 'facturas cargadas'), sinRe(d.asunto)];
       return ['Factura ' + d.factura + (d.entregado ? ' entregada' : d.despachado ? ' despachada' : ': se quitó lo marcado a mano'), d.entregado ? 'El ' + enTexto(d.entregado) : d.despachado ? 'Salió de México el ' + enTexto(d.despachado) : ''];

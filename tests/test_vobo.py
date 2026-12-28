@@ -1,10 +1,13 @@
 """VOBO para facturación: armado desde el plan, borrador en Outlook (falso) y estado de la hoja de ruta. Datos inventados."""
+import base64
 import io
 import json
-from datetime import date
+import urllib.parse
+from datetime import date, datetime, timezone
 
 import pytest
 
+from api import vobo as api_vobo
 from motor import armados, correo, vobo
 from tests.test_escenarios import URL_BASE, local  # noqa: F401 — fixture de la base local
 from tools.local import vobo as vobo_local
@@ -130,3 +133,75 @@ def test_enviados(local):  # noqa: F811
     with pytest.raises(ErrorBase, match="transportista"):
         b.rpc("desp_vobo_borrador", p_fecha="2026-12-21", p_transportista="por asignar", p_destino="HUB", p_plan_id=1, p_camiones=[1],
               p_tarimas=1, p_asunto="x", p_archivo="x")
+
+
+# ---------------------------------------------------------------- en la nube: api/vobo.py
+def _m(asunto, de="buzon@ejemplo.com", recibido="2026-12-18T10:00:00Z", para=("agente@ejemplo.com",), cc=(), id_="m1"):
+    return {"id": id_, "asunto": asunto, "remitente": de, "recibido": recibido, "para": list(para), "cc": list(cc)}
+
+
+class BuzonFalso:
+    buzon = "Buzon@Ejemplo.com"
+
+    def __init__(self, correos=(), falla=False):
+        self.correos, self.falla = list(correos), falla
+
+    def por_asunto(self, palabras):
+        if self.falla:
+            raise api_vobo.graph.ErrorGraph("No se pudo buscar el VOBO anterior: Microsoft no respondió.")
+        return self.correos
+
+    def completo(self, id_):
+        return {"body": {"content": "<p>BUENOS DIAS, ANA</p><p>Favor enviar VOBO para proceder con facturacion</p><p><b>Seguridad:</b> <b>CUSTODIA X</b></p><p>Transportista: 1</p>"}}
+
+
+PIDE = {"plan_id": 7, "fecha": "2026-12-21", "destino": "HUB", "transportista": "acme"}
+
+
+def test_nube_prepara_el_correo_y_el_excel():
+    b = BaseFalsa()
+    correos = [_m("3 ACME HUB VIERNES 11-12", recibido="2026-12-10T10:00:00Z", para=["viejo@ejemplo.com"]),
+               _m("3 ACME HUB VIERNES 18-12", para=["agente@ejemplo.com", "AGENTE@ejemplo.com"], cc=["bodega@ejemplo.com", "buzon@ejemplo.com"]),
+               _m("RE: 3 ACME HUB VIERNES 18-12", de="agente@ejemplo.com", recibido="2026-12-19T10:00:00Z"), _m("4 ACME TOTO LUNES 21-12", recibido="2026-12-19T10:00:00Z")]
+    r = api_vobo.preparar(b, PIDE, BuzonFalso(correos), datetime(2026, 12, 19, 21, tzinfo=timezone.utc))
+    assert (r["asunto"], r["copiado_de"], r["para"], r["cc"], r["avisos"]) == ("2 ACME HUB LUNES 21-12", "3 ACME HUB VIERNES 18-12", ["agente@ejemplo.com"], ["bodega@ejemplo.com"], [])
+    assert r["texto"].startswith("BUENAS TARDES, ANA\n\nFavor enviar VOBO") and "Seguridad: CUSTODIA X\n" in r["texto"] and "FECHA DE ENTREGA: 22/12/2026" in r["texto"]
+    df = armados.leer_armado(io.BytesIO(base64.b64decode(r["excel"])), 2026, nombre=r["archivo"])
+    assert len(df) == r["tarimas"] == 4 and [(c["camion"], c["cuadro"], c["tarimas"]) for c in r["camiones"]] == [(1, 1, 3), (2, 2, 1)]
+    assert [(x["codigo"], x["tarimas"], x["cajas"], x["ov"]) for x in r["camiones"][0]["lineas"]] == [("000123", 2, 80, "2001234"), ("000456", 1, 40, "2001235")]
+    assert b.llamadas == []                                                            # solo prepara: no guarda ni envía
+
+
+def test_nube_sin_buzon_igual_se_puede():
+    for buzon in (None, BuzonFalso(), BuzonFalso(falla=True)):
+        r = api_vobo.preparar(BaseFalsa(), PIDE, buzon)
+        assert r["para"] == r["cc"] == [] and "Seguridad: (completar)" in r["texto"] and r["excel"]
+        assert bool(r["avisos"]) == bool(buzon and buzon.falla)
+    # sin el original a la vista: la respuesta del hilo que va a más gente, con quien la escribió en Para
+    r = api_vobo.preparar(BaseFalsa(), PIDE, BuzonFalso([_m("RE: 3 ACME HUB VIERNES 18-12", de="agente@ejemplo.com", para=["buzon@ejemplo.com", "a@ejemplo.com"], cc=["c@ejemplo.com"]),
+                                                         _m("RE: 3 ACME HUB VIERNES 18-12", de="otro@ejemplo.com", para=["buzon@ejemplo.com"])]))
+    assert (r["para"], r["cc"]) == (["agente@ejemplo.com", "a@ejemplo.com"], ["c@ejemplo.com"])
+    assert api_vobo.preparar(BaseFalsa(), {**PIDE, "transportista": "OTRO"})["avisos"] == ["Faltan OFC y OV en algunas tarimas."]
+
+
+def test_nube_rechaza():
+    for p, msj in (({}, "qué hoja"), ({**PIDE, "fecha": "ayer"}, "qué hoja"), ({**PIDE, "destino": "LUNA"}, "Destino"), ({**PIDE, "transportista": "NADIE"}, "ya no está")):
+        with pytest.raises(ValueError, match=msj):
+            api_vobo.preparar(BaseFalsa(), p)
+    with pytest.raises(ValueError, match="confirme el plan"):
+        api_vobo.preparar(BaseFalsa("borrador"), PIDE)
+
+
+def test_graph_busca_por_asunto():
+    pedidos = []
+
+    def http(req):
+        pedidos.append((req.get_method(), urllib.parse.unquote_plus(req.full_url)))
+        if "login" in req.full_url:
+            return b'{"access_token": "t"}'
+        d = lambda x: {"emailAddress": {"address": x}}  # noqa: E731
+        return json.dumps({"value": [{"id": "1", "subject": "3 ACME HUB VIERNES 18-12", "from": d("Buzon@Ejemplo.com"), "receivedDateTime": "2026-12-18T10:00:00Z", "toRecipients": [d("a@ejemplo.com")], "ccRecipients": []},
+                                     {"id": "2", "subject": "borrador", "receivedDateTime": "2026-12-18T10:00:00Z", "isDraft": True}]}).encode()
+    r = api_vobo.graph.Buzon("i", "a", "s", "buzon@ejemplo.com", http=http).por_asunto('ACME" HUB')
+    assert r == [{"id": "1", "asunto": "3 ACME HUB VIERNES 18-12", "recibido": "2026-12-18T10:00:00Z", "remitente": "buzon@ejemplo.com", "para": ["a@ejemplo.com"], "cc": []}]
+    assert '$search="subject:ACME AND subject:HUB"' in pedidos[1][1] and pedidos[1][0] == "GET"

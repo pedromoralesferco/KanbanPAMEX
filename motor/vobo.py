@@ -4,7 +4,8 @@ Importaciones manda un correo por transportista, destino y día («5 LOPEZ HUB L
 un bloque por camión con sus tarimas. Aquí se arma ese mismo archivo con los cuadros del plan confirmado, para que
 motor.armados lo lea igual que uno hecho a mano (y cuando vuelva del buzón con la factura, reemplace a este).
 
-Nada de esto envía correos: tools/local/outlook.ps1 abre un borrador y una persona lo revisa y lo envía.
+Nada de esto envía correos: la página enseña cómo queda, abre el correo ya escrito (api/vobo.py) o el borrador en Outlook
+(tools/local/outlook.ps1), y una persona lo revisa y lo envía.
 """
 from __future__ import annotations
 
@@ -61,6 +62,62 @@ def grupos(tarimas: list[dict], docs: dict | None = None) -> list[dict]:
     return out
 
 
+def hoja(b, plan_id: int, fecha: str, destino: str, transportista: str) -> dict:
+    """La hoja de ruta de un plan confirmado, o ValueError con el motivo. b: Base con la sesión de quien pide (así se respetan los permisos)."""
+    filtro = {"plan_id": f"eq.{int(plan_id)}", "fecha_plan": f"eq.{fecha}", "destino": f"eq.{destino}"}
+    plan = b.leer("desp_plan", id=f"eq.{int(plan_id)}")
+    if not plan:
+        raise ValueError("No existe el plan.")
+    if plan[0].get("estado") != "confirmado":
+        raise ValueError("Primero confirme el plan: el VOBO se pide con el plan que se va a despachar.")
+    lineas = b.leer("v_desp_lote", plan_id=f"eq.{int(plan_id)}", fecha=f"eq.{fecha}", destino=f"eq.{destino}")
+    docs = {(l["fecha"], l["destino"], int(l["camion"]), l["itemcode"]): (l["ov_gb"], l["ofc_destino"]) for l in lineas}
+    g = next((x for x in grupos(b.leer("desp_plan_tarima", **filtro), docs) if (x["transportista"] or "") == transportista.upper()), None)
+    if not g:
+        raise ValueError("Esa hoja de ruta ya no está en el plan.")
+    if not g["transportista"] or g["transportista"] == "POR ASIGNAR":
+        raise ValueError("La hoja de ruta no tiene transportista.")
+    return g
+
+
+def resumen(g: dict) -> list[dict]:
+    """Lo que se ve antes de pedirlo: por camión, una línea por producto y documento."""
+    out = []
+    for i, c in enumerate(g["camiones"], 1):
+        m = {}
+        for t in c["tarimas"]:
+            k = (t["proveedor"], t["codigo"], t["ov"], t["ofc"], t["referencia"])
+            x = m.setdefault(k, {"marca": k[0], "codigo": k[1], "ov": k[2], "ofc": k[3], "referencia": k[4], "descripcion": t["descripcion"],
+                                 "tarimas": 0, "cajas": 0.0, "kg": 0.0})
+            x["tarimas"] += 1
+            x["cajas"] += t["cajas"]
+            x["kg"] += t["peso_bruto"]
+        ls = [{**x, "cajas": round(x["cajas"], 2), "kg": round(x["kg"], 1)} for x in m.values()]
+        out.append({"camion": i, "cuadro": c["camion"], "tarimas": len(c["tarimas"]), "kg": round(sum(x["kg"] for x in ls), 1), "lineas": ls})
+    return out
+
+
+def referencia(correos: list[dict], buzon: str, transportista: str, destino: str) -> dict | None:
+    """El último VOBO de ese transportista y destino, para copiar a quién va. Si el original no está, la respuesta de su hilo que va a más gente."""
+    de = buzon.lower()
+    mios = [m for m in correos if m["remitente"] == de and (de_asunto(m["asunto"]) or ())[:2] == (transportista.upper(), destino.upper())]
+    if mios:
+        return max(mios, key=lambda m: m["recibido"])
+    resp = [m for m in correos if (de_asunto(m["asunto"], True) or ())[:2] == (transportista.upper(), destino.upper())]
+    return max(resp, key=lambda m: (len(m["para"]) + len(m["cc"]), m["recibido"])) if resp else None
+
+
+def a_quien(m: dict, buzon: str) -> tuple[list[str], list[str]]:
+    """(para, cc) sin repetir y sin el propio buzón. En una respuesta, quien la escribió va en Para."""
+    vistos, out = {buzon.lower(), ""}, ([], [])
+    for i, cs in ((0, ([m["remitente"]] if m["remitente"] != buzon.lower() else []) + m["para"]), (1, m["cc"])):
+        for c in cs:
+            if c.lower() not in vistos:
+                vistos.add(c.lower())
+                out[i].append(c)
+    return out
+
+
 def _n(s):
     return int(s) if isinstance(s, str) and re.fullmatch(r"\d{1,15}", s) else (s or None)
 
@@ -110,13 +167,26 @@ def excel(g: dict) -> bytes:
     return buf.getvalue()
 
 
+def _lineas(g: dict, seguridad: str) -> list[tuple[str, str]]:
+    fecha = date.fromisoformat(g["fecha"])
+    return [("Seguridad:", seguridad), ("Transportista:", f"{len(g['camiones'])} {g['transportista'] or ''}"),
+            ("Fecha de carga y despacho bodega CD:", f"{fecha:%d/%m/%Y}"), ("Fecha pago impuestos:", f"{fecha:%d/%m/%Y}"),
+            ("FECHA DE ENTREGA:", f"{llegada(fecha):%d/%m/%Y}")]
+
+
+def texto(g: dict, anterior: str = "", hora: int = 9) -> str:
+    """El correo como texto, para abrirlo ya escrito. anterior: el texto del último VOBO, de donde salen el saludo y la seguridad."""
+    s = re.search(r"BUEN[OA]S?\s+\S+\s*,\s*([^\r\n,]{1,30}?)\s*\n(?:[^\n]*\n){0,6}?\s*Favor enviar VOBO", anterior, re.I)
+    seg = re.search(r"Seguridad:[ \t]*([^\r\n]+)", anterior, re.I)
+    saludo = ("BUENOS DIAS," if hora < 12 else "BUENAS TARDES,") + (" " + s.group(1).strip() if s else "")
+    return "\n\n".join([saludo, f"Favor enviar VOBO para proceder con facturacion, {NOMBRE_DESTINO.get(g['destino'], g['destino'])}",
+                        "\n".join(f"{a} {b}" for a, b in _lineas(g, seg.group(1).strip() if seg else "(completar)")), "¡Gracias!", "Saludos"])
+
+
 def cuerpo(g: dict) -> str:
     """HTML del correo. {SALUDO} y {SEGURIDAD} los llena outlook.ps1 con el último VOBO de ese transportista y destino."""
-    fecha = date.fromisoformat(g["fecha"])
     e = html.escape
-    lineas = [("Seguridad:", "{SEGURIDAD}"), ("Transportista:", f"{len(g['camiones'])} {e(g['transportista'] or '')}"),
-              ("Fecha de carga y despacho bodega CD:", f"{fecha:%d/%m/%Y}"), ("Fecha pago impuestos:", f"{fecha:%d/%m/%Y}"),
-              ("FECHA DE ENTREGA:", f"{llegada(fecha):%d/%m/%Y}")]
+    lineas = [(a, e(b)) for a, b in _lineas(g, "{SEGURIDAD}")]
     return ('<div style="font-family:Aptos,Calibri,sans-serif;font-size:12pt"><p>{SALUDO}</p>'
             f'<p>Favor enviar VOBO para proceder con facturacion, <b>{e(NOMBRE_DESTINO.get(g["destino"], g["destino"]))}</b></p>'
             + "".join(f"<p><b>{a}</b> <b>{b}</b></p>" for a, b in lineas)

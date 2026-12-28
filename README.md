@@ -63,7 +63,7 @@ La regresión S49 (`tests/test_regresion_s49.py`) usa los armados y repedidos re
 - La página usa **solo la clave publishable** de Supabase (`public/config.js`), que es pública por diseño. **Nunca** se pone la `service_role` ni una `sb_secret_`.
 - Sin sesión de un usuario con rol en `pamex.usuarios_modulo`, la RLS no devuelve datos.
 - Aprobar y eliminar los valida la **base de datos** (rol, estado 1, sin errores, sin documentos). Los botones solo son una ayuda.
-- Cinco endpoints de servidor. Dos piden sesión y rol y no escriben en la base: `/api/planificar` (motor, sin secretos) y `/api/correo` (solo aprobador y admin; sus credenciales de Graph viven en variables de Vercel). El tercero, `/api/lectura`, lo llama Supabase cada 30 minutos con una clave propia y solo puede dejar propuestas en `pamex.desp_lectura`; una persona las confirma. El cuarto, `/api/motor`, también tiene clave propia: solo lee lo que el motor necesita y guarda su borrador; no confirma planes ni toca uno ajustado a mano. El quinto, `/api/buzon`, usa esa misma clave y solo puede llamar una lista cerrada de funciones de carga (`Supabase/19_buzon_nube.sql`). El kanban no dispara al robot; el robot se programa en el Orchestrator.
+- Seis endpoints de servidor. Tres piden sesión y rol y no escriben en la base: `/api/planificar` (motor, sin secretos), `/api/correo` y `/api/vobo` (solo aprobador y admin; sus credenciales de Graph viven en variables de Vercel). Otro, `/api/lectura`, lo llama Supabase cada 30 minutos con una clave propia y solo puede dejar propuestas en `pamex.desp_lectura`; una persona las confirma. `/api/motor` también tiene clave propia: solo lee lo que el motor necesita y guarda su borrador; no confirma planes ni toca uno ajustado a mano. `/api/buzon` usa esa misma clave y solo puede llamar una lista cerrada de funciones de carga (`Supabase/19_buzon_nube.sql`). El kanban no dispara al robot; el robot se programa en el Orchestrator.
 - Encabezados de seguridad y CSP en `vercel.json`.
 - Todo texto que viene de la base se escapa antes de mostrarse.
 
@@ -71,8 +71,8 @@ La regresión S49 (`tests/test_regresion_s49.py`) usa los armados y repedidos re
 
 1. **Exponer el esquema `pamex`**: *Project Settings → Data API → Exposed schemas* → agregar `pamex`. Sin esto aparece «El esquema pamex no está expuesto».
 2. **Desactivar el registro abierto**: *Authentication → Sign In / Providers* → desactivar *Allow new users to sign up*.
-3. **Invitar usuarios**: *Authentication → Users → Invite user*. Luego un admin les asigna rol en `usuarios.html`.
-4. **URL del sitio**: *Authentication → URL Configuration* → *Site URL* = la URL de Vercel (para los correos de invitación y de cambio de contraseña).
+3. **Crear las cuentas**: *Authentication → Users → Add user*, con contraseña temporal y el correo ya confirmado. La página pide cambiarla al entrar. Luego un admin asigna el rol en `usuarios.html`.
+4. **URL del sitio**: *Authentication → URL Configuration* → *Site URL* = la URL de Vercel (para los correos de cambio de contraseña).
 
 ## Desplegar en Vercel
 
@@ -89,9 +89,10 @@ Cualquier servidor estático sobre la carpeta `public`, por ejemplo `npx serve p
 ```
 public/index.html      inicio de sesión
 public/menu.html       menú principal: Planificación / Operación
-public/planificacion.html plan de despachos (planificacion.js y un archivo por parte: _semana, _prioridad, _imprevisto, _novedades, _hojas, _lotes, _salidas, _entradas, _mudanza, _ajustes, _bitacora, _invitado; estilos en planificacion.css)
+public/planificacion.html plan de despachos (planificacion.js y un archivo por parte: _semana, _prioridad, _imprevisto, _novedades, _vobo, _hojas, _lotes, _salidas, _entradas, _mudanza, _ajustes, _bitacora, _invitado; estilos en planificacion.css)
 api/planificar.py      función Python en Vercel: corre el motor
 api/correo.py          función Python en Vercel: lee el buzón e interpreta repedidos y unidades
+api/vobo.py            función Python en Vercel: prepara el correo y el Excel del VOBO; no envía nada
 api/lectura.py         función Python en Vercel: lectura automática del buzón, sin nadie conectado
 api/buzon.py           función Python en Vercel: carga sola lo que llega al buzón, con el mismo lector que la computadora
 api/motor.py           función Python en Vercel: el motor automático, sin nadie conectado
