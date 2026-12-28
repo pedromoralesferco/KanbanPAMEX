@@ -2,7 +2,8 @@
 // propuesta → VOBO pedido → facturada → en predio → despachada → entregada.
 // El correo del VOBO junta los camiones de un transportista en un día y destino («9 REYES HUB VIERNES 18-12»). La factura se liga
 // al camión del plan que lleva lo mismo (17_liga_facturas.sql), no al que tiene su número: lo que no se parece a ninguno sale
-// aparte, como «Fuera del plan». La tabla es un camión por fila y una etapa por columna; al tocar uno, su detalle a la derecha.
+// aparte, como «Fuera del plan». La tabla es un camión por fila, con una barra de etapas y lo que
+// sigue; al pasar el cursor sobre la barra salen sus fechas y facturas, y al tocar el camión, su detalle a la derecha.
 // Se carga después de planificacion_lotes.js y planificacion_salidas.js, y antes de planificacion.js.
 'use strict';
 
@@ -118,6 +119,7 @@ function avisosHoja(h) {
 // ---------------------------------------------------------------- la tabla
 function pintarHojasRuta() {
   const caja = $('hr-tabla'); if (!caja || !P.dias.length) return;
+  quitarGlobo();
   const act = document.activeElement; const foco = act && act.dataset && $('vista-hojas').contains(act) ? act.dataset.foco : null; const x0 = caja.scrollLeft;
   const hs = hojasDeLaSemana(); P.hojas = hs;
   if (!HR.dia || HR.dia !== 'todo' && P.dias.indexOf(HR.dia) < 0) HR.dia = P.dias.indexOf(hoyIso()) >= 0 ? hoyIso() : hs.length ? hs[0].fecha : P.dias[0];
@@ -129,18 +131,14 @@ function pintarHojasRuta() {
     return '<button type="button" data-dia="' + f + '" data-foco="hr-dia|' + f + '" aria-pressed="' + on + '">' + (f === 'todo' ? 'Toda la semana' : cortoDia(f) + (f === hoyIso() ? ' · hoy' : '')) + (av.length ? triangulo(rojo, 15) : '') + '</button>';
   }).join('');
   const verDatos = { cams: P.plan ? camionesDe(P.filas) : [] };
-  let h = '<div role="table" class="hr-cuadro" aria-label="Camiones y en qué etapa va cada uno"><div role="row" class="hr-fila hr-cab">' + ['Camión', 'Transportista', 'VOBO', 'Factura', 'En predio', 'Despachada', 'Entregada'].map(t => '<div role="columnheader">' + t + '</div>').join('') + '</div>';
-  let dia = null, fuera = null, dest = null;
-  ver.forEach(x => {
-    if (junto && x.fecha !== dia) { h += '<div role="row" class="hr-titulo"><span role="cell">' + nombreDia(x.fecha) + '</span></div>'; dest = null; }
-    if (x.fecha !== dia) { dia = x.fecha; fuera = false; }
-    if (x.fuera && !fuera) { fuera = true; dest = null; h += '<div role="row" class="hr-titulo hr-aparte"><span role="cell"><b>Fuera del plan</b> Se pidieron o facturaron, pero no llevan lo mismo que ningún camión del plan.</span></div>'; }
-    h += filaHoja(x, hs, verDatos, dest !== null && dest !== x.destino); dest = x.destino;
-  });
+  let h = '<div role="table" class="hr-cuadro" aria-label="Camiones y en qué etapa va cada uno"><div role="row" class="hr-fila hr-cab">' + ['Día', 'Camión', 'Transportista', 'Tarimas', '<small>Propuesta · VOBO · Facturada · En predio · Despachada · Entregada</small>', 'Siguiente paso'].map(t => '<div role="columnheader">' + t + '</div>').join('') + '</div>';
+  let antes = null;
+  ver.forEach(x => { h += filaHoja(x, hs, verDatos, !!antes && (antes.fecha !== x.fecha || antes.destino !== x.destino)); antes = x; });
   if (!ver.length) h += '<p class="hr-vacio">' + (q ? 'Nada coincide con «' + esc(q) + '».' : HR.anul ? 'Ninguna factura anulada en la semana.' : !P.plan ? 'Todavía no hay plan para esta semana.' : 'No hay hojas de ruta aquí.') + '</p>';
   caja.innerHTML = h + '</div>' + (HR.anul ? anuladasSueltas(hs) : ''); caja.scrollLeft = x0;
   conectarHojas(hs);
   pintarPanelHoja(hs.find(x => x.k === HR.sel), hs); pintarPieHojas(hs, ver, junto);
+  if (HR.cursor) mirarBarra(document.elementFromPoint(HR.cursor[0], HR.cursor[1]));
   if (foco && document.activeElement === document.body) { const e = document.querySelector('#vista-hojas [data-foco="' + CSS.escape(foco) + '"]'); if (e) e.focus({ preventScroll: true }); }
 }
 function anuladasSueltas(hs) {                            // las que ya no se pueden mostrar en un camión: su correcta no ha llegado
@@ -148,36 +146,71 @@ function anuladasSueltas(hs) {                            // las que ya no se pu
   return xs.length ? '<ul class="hr-sueltas">' + xs.map(f => '<li>' + triangulo(false, 16) + '<span><b>' + nombreDia(f.fecha) + ' · ' + esc(f.transportista + ' ' + f.destino) + '</b> Se anuló la ' + esc(f.factura) + '. ' + esc(situacionAnulada(f).txt) + '.</span></li>').join('') + '</ul>' : '';
 }
 
-function celdasHoja(h, hs) {                              // VOBO, factura, en predio, despachada, entregada
-  const av = avisosHoja(h); const doc = av.find(a => a.tipo === 'doc'), anul = av.find(a => a.tipo === 'anul' && !a.falta);
-  const v = h.vobo || {}; const her = vaEnVobo(h) ? hermanos(hs, h) : []; const primero = her[0] === h; const ed = escribe();
-  const min = (c, g) => { const xs = h.fs.map(f => f.v && f.v[c]).filter(Boolean).sort(); return xs.length ? xs[g ? xs.length - 1 : 0] : null; };
-  const espera = et => h.paso === et - 1 && !pasado(h.fecha) ? 'Esperando' : '';
-  const cel = (et, txt, mas) => Object.assign({ et, txt, act: h.paso === et }, mas || {});
-  const salio4 = min('salio_el', true); const horas = h.fs.map(f => f.v && f.v.como === 'correo' && f.v.hora_despacho).filter(Boolean); const como = h.fs.map(f => f.v && f.v.como);
-  const ent = min('entregado', true); const faltan = h.fs.filter(f => f.etapa < 3).length;
+// Las fechas y facturas de cada etapa, para la barra. Si las facturas del camión no van iguales, cada una dice lo suyo
+function detalleEtapas(h) {
+  const v = h.vobo || {}; const varias = h.fs.length > 1;
+  const junta = xs => { const ys = xs.filter(x => x.txt); const igual = ys.length === h.fs.length && ys.every(y => y.txt === ys[0].txt); return !ys.length ? [] : igual || !varias ? [ys[0].txt] : ys.map(y => y.f.factura + ': ' + y.txt); };
+  const de = hacer => junta(h.fs.map(f => ({ f, txt: hacer(f, f.v || {}) || '' })));
+  const salio = x => !x.salio_el ? 'Sí' : cortoDia(x.salio_el).toLowerCase() + (x.como === 'deducido' ? ' (deducido)' : x.como === 'correo' && x.hora_despacho ? ', ' + x.hora_despacho : '');
   return [
-    cel(1, h.paso >= 1 ? v.enviado_en ? horaCelda(v.enviado_en, h.fecha) : '' : v.borrador_en && h.camion ? (primero && puedeVobo() ? '' : 'Correo abierto') : her.length && !primero && puedeVobo() ? 'En el mismo correo' : '',
-      doc && h.paso === 0 ? { aviso: doc.txt } : primero && puedeVobo() ? { accion: 'vobo', dice: v.borrador_en ? 'Ver correo' : 'Pedir VOBO', ayuda: (v.borrador_en ? 'El correo ya se abrió; falta enviarlo. ' : '') + 'Un solo correo por transportista, destino y día' } : {}),
-    cel(2, h.paso >= 2 ? horaCelda(h.fs.map(f => f.recibido).filter(Boolean).sort().pop(), h.fecha) : espera(2), { nums: h.fs.map(f => f.factura), viejas: h.anul.map(f => f.factura) }),
-    cel(3, h.paso >= 3 ? horaCelda(min('primera_vez') || min('ultima_vez'), h.fecha) || 'Sin reporte' : espera(3), anul ? { aviso: 'Reporta ' + anul.factura } : {}),
-    cel(4, h.paso >= 4 && salio4 ? (salio4 === h.fecha ? '' : cortoDia(salio4).toLowerCase() + ' ') + (como.includes('deducido') ? '' : horas.sort().pop() || (salio4 === h.fecha ? 'Sí' : '')) + (como.includes('deducido') ? (salio4 === h.fecha ? 'Ese día' : '') + ' (deducido)' : '') : espera(4)),
-    cel(5, ent && !faltan ? cortoDia(ent).toLowerCase() : '', h.paso === 4 && ed ? { accion: 'entrega', dice: 'Marcar', ayuda: 'Marcar entregada' } : {})
-  ];
+    ['VOBO', v.enviado_en ? [cuandoCorto(v.enviado_en)] : h.paso >= 1 ? ['Sin registro'] : [], []],
+    ['Factura', h.fs.map(f => f.factura + (f.recibido ? ': ' + cuandoCorto(f.recibido) : '')), h.anul.map(f => f.factura)],
+    ['En predio', de((f, x) => f.etapa < 1 ? '' : x.primera_vez || x.ultima_vez ? cuandoCorto(x.primera_vez || x.ultima_vez) : 'Sin reporte'), []],
+    ['Despachada', de((f, x) => f.etapa < 2 ? '' : salio(x)), []],
+    ['Entregada', de((f, x) => x.entregado ? cortoDia(x.entregado).toLowerCase() + (x.nota ? ', ' + x.nota : '') : ''), []]
+  ].map(e => ({ nombre: e[0], datos: e[1], viejas: e[2] }));
+}
+function barraHoja(h) {
+  const dice = PASOS[h.paso] + '. ' + detalleEtapas(h).filter(e => e.datos.length).map(e => e.nombre + ' ' + e.datos.join(', ')).join('. ');
+  return '<span class="hr-barra" data-barra="' + esc(h.k) + '" role="img" aria-label="' + esc(dice) + '"><span class="hr-tramos">' + PASOS.map((p, i) => '<i class="' + (i < h.paso || h.paso === 5 ? 'hr-hecho' : i === h.paso ? 'hr-va' : '') + '"></i>').join('') + '</span><span class="hr-en">' + PASOS[h.paso] + '</span></span>';
+}
+function quitarGlobo() { HR.globo = null; $('hr-globo').hidden = true; }
+function mirarBarra(donde) {                              // lo que hay bajo el cursor, también si la tabla se volvió a pintar
+  const b = donde && donde.closest ? donde.closest('#hr-tabla [data-barra]') : null; const h = b && (P.hojas || []).find(x => x.k === b.dataset.barra);
+  if (!h) quitarGlobo(); else if (HR.globo !== h.k) verGlobo(b, h);
+}
+function verGlobo(barra, h) {
+  const g = $('hr-globo'); HR.globo = h.k;
+  g.innerHTML = '<b>' + esc(h.nombre) + '</b><dl>' + detalleEtapas(h).map((e, i) => '<div class="' + (e.datos.length ? '' : 'hr-nada') + '"><dt><i class="' + (i + 1 < h.paso || h.paso === 5 ? 'hr-hecho' : i + 1 === h.paso ? 'hr-va' : '') + '"></i>' + e.nombre + '</dt><dd>' +
+    (e.datos.map(esc).join('<br>') || 'Pendiente') + e.viejas.map(n => '<br><s>' + esc(n) + '</s> anulada').join('') + '</dd></div>').join('') + '</dl>';
+  g.hidden = false; const r = barra.getBoundingClientRect(); const pie = $('hr-pie').getBoundingClientRect().top;
+  const abajo = r.bottom + 6 + g.offsetHeight <= pie; g.style.top = (abajo ? r.bottom + 6 : Math.max(6, r.top - 6 - g.offsetHeight)) + 'px';
+  g.style.left = Math.max(6, Math.min(r.left, document.documentElement.clientWidth - g.offsetWidth - 6)) + 'px';
+}
+
+// Lo que toca hacer con el camión: { txt, tarde } o { txt, accion, ayuda }, y su aviso si falta un dato
+function siguienteHoja(h, hs) {
+  const d = diasHasta(h.fecha); const av = avisosHoja(h); const tr = av.find(a => a.tipo === 'tr'), doc = av.find(a => a.tipo === 'doc'), anul = av.find(a => a.tipo === 'anul' && !a.falta);
+  const s = { aviso: anul ? { txt: 'El predio reporta la ' + anul.factura } : null };
+  const espera = (txt, dias) => Object.assign(s, { txt, tarde: d < dias });
+  if (h.sinTr) return tr && escribe() ? { aviso: { txt: 'Asignar transportista', rojo: true } } : { txt: 'Asignar transportista', tarde: true };
+  if (h.paso === 0) {
+    if (doc) return { aviso: { txt: doc.txt } };
+    if (d < 0) return { txt: 'Sin VOBO registrado' };
+    if (P.plan && P.plan.estado !== 'confirmado') return { txt: 'Confirmar el plan' };
+    const her = vaEnVobo(h) ? hermanos(hs, h) : []; const ya = h.vobo && h.vobo.borrador_en;
+    if (!puedeVobo() || !her.length) return { txt: 'Pedir VOBO' };
+    return her[0] === h ? { txt: ya ? 'Ver correo' : 'Pedir VOBO', accion: 'vobo', suave: ya, ayuda: (ya ? 'El correo ya se abrió; falta enviarlo. ' : '') + 'Un solo correo por transportista, destino y día' } : { txt: 'Va en el correo de ' + her[0].nombre };
+  }
+  if (h.paso === 1) return espera('Esperando la factura', 0);
+  if (h.paso === 2) return espera('Esperando el estatus del predio', -1);
+  if (h.paso === 3) return espera('Esperando el despacho', -1);
+  if (h.paso === 4) return Object.assign(s, escribe() ? { txt: 'Marcar entregada', accion: 'entrega', ayuda: 'Marcar entregada' } : { txt: 'Esperando la entrega' });
+  return Object.assign(s, { txt: 'Completa' });
 }
 function filaHoja(h, hs, v, raya) {
-  const el = HR.sel === h.k; const av = avisosHoja(h); const abierto = HR.abierto === h.k; const k = esc(h.k); const color = et => et >= 4 ? 'verde' : et >= 2 ? 'azul' : 'crema';
-  const marcas = h.camion ? [...h.cam.marcas].join(' + ') : h.soloVobo ? 'VOBO pedido' : h.sinCamion ? 'Sin camión en el armado' : 'Camión ' + h.armado + ' del armado';
+  const el = HR.sel === h.k; const av = avisosHoja(h); const abierto = HR.abierto === h.k; const k = esc(h.k); const s = siguienteHoja(h, hs);
   const tr = av.find(a => a.tipo === 'tr'); const doc = av.find(a => a.tipo === 'doc'); const anul = av.find(a => a.tipo === 'anul');
   const extra = !abierto ? '' : tr ? '<div class="hr-arreglo sm-arreglo">' + arreglo(h.cam, tr, v) + '</div>' : doc && h.paso === 0 ? '<div class="hr-arreglo sm-arreglo">' + arreglo(h.cam, doc, v) + '</div>' :
     anul ? '<div class="hr-arreglo sm-arreglo"><span>' + esc(anul.txt) + '. La correcta es la ' + esc((h.anul.find(f => f.factura === anul.factura) || {}).anulada_por || '') + '. El aviso se quita solo cuando la reporten bien.</span></div>' : '';
-  return '<div class="hr-camion' + (el ? ' hr-elegido' : '') + (raya ? ' hr-raya' : '') + '"><div role="row" class="hr-fila" data-ver="' + k + '"><div role="cell"><button type="button" class="hr-ver" data-foco="hr|' + k + '" aria-pressed="' + el + '"><b>' + esc(h.camion ? h.nombre : h.destino) +
-    '</b><span><span>' + esc(marcas) + '</span><small>' + (h.tarimas ? cuantos(h.tarimas, 'tarima', 'tarimas') : '&nbsp;') + '</small></span></button></div>' +
-    '<div role="cell">' + (!h.sinTr ? '<span>' + esc(h.transportista) + '</span>' : tr && escribe() ? '<button type="button" class="hr-aviso sm-rojo" data-arregla="' + k + '" data-foco="tr|' + k + '" aria-expanded="' + abierto + '">' + triangulo(true, 18) + 'Asignar</button>' : '<span class="sm-rojo">Sin transportista</span>') + '</div>' +
-    celdasHoja(h, hs).map(c => '<div role="cell" class="' + (c.act ? 'hr-' + color(c.et) : '') + '">' +
-      (c.aviso ? '<button type="button" class="hr-aviso" data-arregla="' + k + '" data-foco="av' + c.et + '|' + k + '" aria-expanded="' + abierto + '">' + triangulo(false, 18) + esc(c.aviso) + '</button>' :
-        (c.nums && c.nums.length || c.viejas && c.viejas.length || c.txt ? '<span>' + (c.viejas || []).map(n => '<s title="Anulada">' + esc(n) + '</s> ').join('') + (c.nums || []).map(n => '<b>' + esc(n) + '</b> ').join('') + esc(c.txt) + '</span>' : '') +
-        (c.accion ? '<button type="button" class="btn hr-boton" data-accion="' + c.accion + '" data-k="' + k + '" data-foco="ac' + c.et + '|' + k + '" title="' + esc(c.ayuda) + '">' + c.dice + '</button>' : '')) + '</div>').join('') + '</div>' + extra + '</div>';
+  const nombre = h.nombre + (h.soloVobo ? ', VOBO pedido' : h.sinCamion ? ', sin camión en el armado' : '');
+  return '<div class="hr-camion' + (el ? ' hr-elegido' : '') + (raya ? ' hr-raya' : '') + '"><div role="row" class="hr-fila" data-ver="' + k + '"><div role="cell">' + cortoDia(h.fecha) + '</div>' +
+    '<div role="cell" class="hr-nombre"><button type="button" class="hr-ver" data-foco="hr|' + k + '" aria-pressed="' + el + '">' + esc(nombre) + '</button>' +
+    (h.fuera ? '<span class="hr-chip" title="Se pidió o facturó, pero no lleva lo mismo que ningún camión del plan">fuera del plan</span>' : '') + (h.anul.length ? '<span class="hr-chip hr-anulada" title="' + esc('Se anuló ' + h.anul.map(f => 'la ' + f.factura).join(' y ')) + '">factura anulada</span>' : '') + '</div>' +
+    '<div role="cell" class="' + (h.sinTr ? 'sm-rojo' : '') + '">' + esc(h.sinTr ? 'Sin transportista' : h.transportista) + '</div><div role="cell">' + (h.tarimas || '') + '</div><div role="cell">' + barraHoja(h) + '</div><div role="cell" class="hr-sigue">' +
+    (s.aviso ? '<button type="button" class="hr-aviso' + (s.aviso.rojo ? ' sm-rojo' : '') + '" data-arregla="' + k + '" data-foco="av|' + k + '" aria-expanded="' + abierto + '">' + triangulo(!!s.aviso.rojo, 18) + esc(s.aviso.txt) + '</button>' : '') +
+    (s.accion ? '<button type="button" class="btn hr-boton' + (s.suave ? '' : ' btn-primario') + '" data-accion="' + s.accion + '" data-k="' + k + '" data-foco="ac|' + k + '" title="' + esc(s.ayuda) + '">' + s.txt + '</button>' : s.txt && !s.aviso ? '<span class="' + (s.tarde ? 'sm-rojo' : '') + '">' + esc(s.txt) + '</span>' : '') +
+    '</div></div>' + extra + '</div>';
 }
 function coincide(h, q) {
   const u = h.camion ? unidadDe(h.fecha, h.destino, h.camion) : null;
@@ -329,6 +362,9 @@ function abrirHoja(k) {                                   // desde Semana
 function limpiarHojas() { Object.assign(HR, { dia: null, q: '', anul: false, sel: null, abierto: null, fase: null, msj: null, antes: null, tar: false }); $('hoja-buscar').value = ''; }      // al cambiar de semana
 const hojasOcupada = () => !!(HR.fase || HR.ocupado || HR.abierto || HR.antes);      // no refrescar sola
 function iniciarHojas() {
+  window.addEventListener('scroll', quitarGlobo, true);
+  $('hr-tabla').addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; HR.cursor = [e.clientX, e.clientY]; mirarBarra(e.target); });
+  $('hr-tabla').addEventListener('pointerleave', () => { HR.cursor = null; quitarGlobo(); });
   $('hoja-buscar').addEventListener('input', () => { Object.assign(HR, { q: $('hoja-buscar').value, anul: false, sel: null, abierto: null, fase: null, msj: null, antes: null }); pintarHojasRuta(); });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || document.querySelector('dialog[open]') || $('vista-hojas').hidden || HR.ocupado) return;

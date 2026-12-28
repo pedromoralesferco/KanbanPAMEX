@@ -204,21 +204,25 @@ body[data-vista=hojas] #cabeza-otras, body[data-vista=entradas] #cabeza-otras, b
 .hr-dias button { min-height: 44px; margin: 0 -1px -1px 0; padding: 0 13px; border: 1px solid var(--borde); background: #FFFFFF; color: #101820; font: inherit; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
 .hr-dias button:hover { background: #FBF6E8; } .hr-dias button[aria-pressed=true] { background: #101820; color: #FFFFFF; font-weight: 600; }
 .hr-tabla { overflow-x: auto; }
-.hr-cuadro { min-width: 940px; border-top: 2px solid #101820; border-bottom: 1px solid #101820; }
-.hr-fila { display: grid; grid-template-columns: minmax(200px, 1.7fr) minmax(120px, 1fr) minmax(108px, .9fr) minmax(136px, 1.1fr) repeat(3, minmax(104px, .9fr)); line-height: 1.25; }
-.hr-fila > div { min-width: 0; border-left: 1px solid #F0EBDC; display: flex; align-items: center; font-size: 14px; color: #595959; } .hr-fila > div:first-child { border-left: 0; position: sticky; left: 0; background: inherit; color: #101820; } .hr-fila > div:nth-child(2) { color: #101820; }
-.hr-fila > div > span { padding: 4px 10px; min-width: 0; overflow-wrap: anywhere; } .hr-fila b { font-weight: 600; color: #101820; } .hr-fila s { display: block; font-size: 13px; color: #B3322B; }
-.hr-cab { background: #FFFFFF; border-bottom: 1px solid #101820; } .hr-cab > div { padding: 11px 10px; font-weight: 700; color: #101820; border-left-color: #E8E0CC; }
-.hr-camion { background: #FFFFFF; border-top: 1px solid #F0EBDC; } .hr-cab + .hr-camion, .hr-titulo + .hr-camion { border-top: 0; } .hr-camion.hr-raya { border-top-color: #101820; }
-.hr-camion > .hr-fila { cursor: pointer; background: inherit; } .hr-camion:hover { background: #FBF8EF; } .hr-camion.hr-elegido { background: #FCEFC2; }
+.hr-cuadro { min-width: 900px; border-bottom: 1px solid #101820; }
+.hr-fila { display: grid; grid-template-columns: 72px minmax(200px, 1.7fr) minmax(104px, .9fr) 72px 336px minmax(176px, 1.1fr); align-items: center; line-height: 1.25; }
+.hr-fila > div { min-width: 0; padding: 0 10px; font-size: 14px; } .hr-fila > div:nth-child(4) { text-align: right; }
+.hr-cab { background: #FBF6E8; border-top: 2px solid #101820; border-bottom: 1px solid #E8E0CC; } .hr-cab > div { padding: 10px; font-weight: 600; color: #595959; } .hr-cab small { font-size: 11px; font-weight: 500; white-space: nowrap; }
+.hr-camion { background: #FFFFFF; border-top: 1px solid #F0EBDC; } .hr-cab + .hr-camion { border-top: 0; } .hr-camion.hr-raya { border-top-color: #101820; }
+.hr-camion > .hr-fila { cursor: pointer; min-height: 44px; } .hr-camion:hover { background: #FBF8EF; } .hr-camion.hr-elegido { background: #FCEFC2; }
 .hr-titulo { padding: 9px 10px; background: #FBF6E8; border-bottom: 1px solid #E8E0CC; border-top: 1px solid #E8E0CC; font-weight: 700; } .hr-cab + .hr-titulo { border-top: 0; }
 .hr-aparte { font-weight: 400; font-size: 14px; color: #595959; border-top-color: #101820; } .hr-aparte b { color: #101820; font-size: 15px; margin-right: 6px; }
-.hr-ver { width: 100%; min-height: 50px; padding: 5px 8px 5px 10px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 10px; }
-.hr-ver > b { flex: 0 0 62px; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; } .hr-ver > span { min-width: 0; font-size: 14px; } .hr-ver > span > span { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .hr-ver small { font-size: 13px; color: #595959; }
-.hr-fila > .hr-crema { background: #F4F2EC; color: #101820; font-weight: 600; } .hr-fila > .hr-azul { background: #E6F2F7; color: #17506E; font-weight: 600; } .hr-fila > .hr-verde { background: #EAF4EC; color: #256640; font-weight: 600; }
-.hr-aviso { flex: 1; min-height: 50px; padding: 0 10px; border: 0; background: transparent; color: #101820; font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 8px; } .hr-aviso.sm-rojo { color: #B3322B; } .hr-aviso svg { flex: none; } .hr-aviso:hover { text-decoration: underline; }
-.hr-boton { min-height: 38px; margin: 0 8px; padding: 0 11px; font-size: 14px; background: #FFFFFF; }
-.hr-arreglo { padding: 4px 10px 12px 72px; max-width: 560px; cursor: default; }
+.hr-fila > .hr-nombre { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding-top: 2px; padding-bottom: 2px; }
+.hr-ver { min-height: 34px; padding: 0; border: 0; background: transparent; color: #101820; font: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
+.hr-chip { margin: 2px 0; padding: 1px 8px; border-radius: 10px; background: #FCE9CF; color: #8A4B08; font-size: 12px; white-space: nowrap; } .hr-chip.hr-anulada { background: #F8E3E0; color: #B3322B; }
+.hr-barra { display: inline-flex; align-items: center; gap: 9px; padding: 12px 0; cursor: help; } .hr-tramos { display: inline-flex; gap: 3px; } .hr-tramos i { width: 34px; height: 9px; background: #E8E0CC; } .hr-en { font-size: 12px; color: #595959; }
+.hr-tramos .hr-hecho, .hr-globo .hr-hecho { background: #2F7D4F; } .hr-tramos .hr-va, .hr-globo .hr-va { background: #F0BE1A; box-shadow: inset 0 0 0 1px #C99F0E; }
+.hr-globo { position: fixed; z-index: 30; min-width: 250px; max-width: 340px; padding: 12px 14px; background: #FFFFFF; border: 1px solid #101820; font-size: 14px; line-height: 1.4; pointer-events: none; } .hr-globo b { font-size: 15px; font-weight: 700; }
+.hr-globo dl { margin: 8px 0 0; display: grid; gap: 6px; } .hr-globo dl > div { display: grid; grid-template-columns: 108px 1fr; gap: 8px; } .hr-globo dt { display: flex; align-items: center; gap: 8px; height: 20px; color: #595959; } .hr-globo dt i { width: 12px; height: 9px; background: #E8E0CC; } .hr-globo dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; } .hr-globo .hr-nada dd { font-weight: 400; color: #757575; } .hr-globo s { color: #B3322B; }
+.hr-sigue { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; color: #595959; } .hr-sigue > .sm-rojo { font-weight: 600; }
+.hr-aviso { min-height: 40px; padding: 0; border: 0; background: transparent; color: #101820; font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 8px; } .hr-aviso.sm-rojo { color: #B3322B; } .hr-aviso svg { flex: none; } .hr-aviso:hover { text-decoration: underline; }
+.hr-boton { min-height: 36px; margin: 4px 0; padding: 0 12px; font-size: 14px; }
+.hr-arreglo { padding: 4px 10px 12px 82px; max-width: 560px; cursor: default; }
 .hr-vacio { margin: 0; padding: 28px 10px; color: #595959; }
 .hr-sueltas { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 14px; } .hr-sueltas li { display: flex; gap: 8px; } .hr-sueltas svg { flex: none; margin-top: 1px; } .hr-sueltas b { font-weight: 600; }
 .hr-parte { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--borde); padding-top: 12px; font-size: 14px; line-height: 1.4; color: #595959; overflow-wrap: anywhere; } .hr-parte b { font-size: 15px; font-weight: 600; color: #101820; }
@@ -309,6 +313,11 @@ body.invitado .sm-cabeza { padding-bottom: 10px; } body.invitado .barra { justif
   .sm-leyenda { margin-left: 0; }
   body[data-vista=hojas] #cabeza-otras, body[data-vista=entradas] #cabeza-otras, body[data-vista=bitacora] #cabeza-otras { padding: 12px 14px 0; } .hr-filtros input { margin-left: 0; flex: 1 1 100%; } .hr-dias { flex-wrap: nowrap; overflow: auto hidden; max-width: 100%; padding-bottom: 1px; } .hr-dias button { flex: none; } #hr-nota, #aj-motivo { width: 100%; }
   .sm-pie:not(.en-pie) { padding: 8px 14px; } .en-pie-barra { padding: 8px 14px; } .en-pie-barra > span:first-child { flex-basis: 100%; } .sm-pie > span:first-child { flex-basis: 100%; } .sm-acciones { flex: 1 1 0; } .sm-acciones .btn { flex: 1 1 auto; padding: 0 10px; } #pie-motivo { width: 100%; }
+}
+@media (max-width: 640px) {                              /* en el teléfono cada camión son tres renglones, con la barra completa */
+  .hr-cuadro { min-width: 0; } .hr-cab { display: none; } .hr-cuadro { border-top: 2px solid #101820; }
+  .hr-camion > .hr-fila { grid-template-columns: 58px minmax(0, 1fr) auto; padding: 6px 0; } .hr-fila > div { padding: 0 8px; } .hr-camion .hr-fila > div:nth-child(2) { grid-column: 2 / 4; } .hr-camion .hr-fila > div:nth-child(3) { grid-column: 2; } .hr-camion .hr-fila > div:nth-child(4)::after { content: ' tarimas'; }
+  .hr-camion .hr-fila > div:nth-child(5), .hr-camion .hr-fila > div:nth-child(6) { grid-column: 1 / 4; } .hr-camion .hr-barra { display: flex; } .hr-camion .hr-tramos { flex: 1; } .hr-camion .hr-tramos i { flex: 1; width: auto; } .hr-arreglo { padding-left: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .sm-tarjeta { transition: none; } }
 
