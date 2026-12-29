@@ -1,0 +1,7 @@
+{
+  "name": "pamex-base-local",
+  "private": true,
+  "description": "Base de datos de Planificación en esta computadora (no se publica)",
+  "type": "module",
+  "dependencies": { "@electric-sql/pglite": "0.6.3" }
+}
