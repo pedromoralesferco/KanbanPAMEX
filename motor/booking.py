@@ -12,7 +12,7 @@ import pandas as pd
 
 from . import correo
 from .escenarios import semana_de
-from .repedido import PROVEEDOR, _repartir
+from .repedido import _repartir, proveedor
 from .unidades import plano
 
 PREFIJO = "booking_"                                    # así deja el lector del buzón el cuerpo del correo
@@ -82,13 +82,12 @@ def leer(asunto: str, recibido: str, html: str, pesos: dict | None = None) -> di
         elif not pesos.get(cod):
             avisos.append(f"{cual}: sin peso en los armados, no se carga; cárguelo a mano con su peso")
         else:
-            marca = " ".join(r.get("marca", "").upper().split())
             ofc = r.get("ofc", "")
             for c in _repartir(cajas, pallets):
                 k = (destino, r["ov"], cod)
                 n[k] = n.get(k, 0) + 1
                 out.append({"tarima_id": f"{destino} {ref} {r['ov']} {cod}-{n[k]}", "codigo": cod, "descripcion": r.get("descripcion") or cod,
-                            "proveedor": PROVEEDOR.get(marca, marca) or "SIN MARCA", "ov": r["ov"], "ofc": ofc if re.fullmatch(r"\d{1,12}", ofc) else None,
+                            "proveedor": proveedor(r.get("marca")) or "SIN MARCA", "ov": r["ov"], "ofc": ofc if re.fullmatch(r"\d{1,12}", ofc) else None,
                             "pais": "GT", "cajas": c, "peso_bruto": round(float(pesos[cod]) * c, 2), "destino": destino, "tipo": "BOOKING",
                             "referencia": ref, "disponible": disponible})
     if not out:

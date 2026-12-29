@@ -481,4 +481,5 @@ function cambiarVista(v) {
   iniciarHojas();
   await cargarSemana();
   iniciarNovedades();
+  revisarFeriados().catch(e => Pamex.aviso(Pamex.error(e), 'error'));
 })();

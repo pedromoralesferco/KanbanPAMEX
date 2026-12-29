@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(AQUI, '..', '..');
-const SCRIPTS = ['07_planificacion_despachos.sql', '09_lectura_automatica.sql', '10_escenarios.sql', '11_lotes.sql', '12_salidas.sql', '13_vobo.sql', '14_facturas.sql', '15_prioridad.sql', '16_semana.sql', '17_liga_facturas.sql', '18_motor_automatico.sql', '19_buzon_nube.sql'];   // en el orden de Supabase
+const SCRIPTS = ['07_planificacion_despachos.sql', '09_lectura_automatica.sql', '10_escenarios.sql', '11_lotes.sql', '12_salidas.sql', '13_vobo.sql', '14_facturas.sql', '15_prioridad.sql', '16_semana.sql', '17_liga_facturas.sql', '18_motor_automatico.sql', '19_buzon_nube.sql', '20_bitacora.sql'];   // en el orden de Supabase
 const MAX_FILAS = 1000;                      // como PostgREST: la página pide de mil en mil
 const RESPALDOS = 7;
 const SESIONES = {                           // token → sesión. Con "local-lector" se prueba la pantalla sin permisos

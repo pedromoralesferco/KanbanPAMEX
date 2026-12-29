@@ -138,7 +138,7 @@ function cabezaDia(f, v, plegado, hojas) {
   const xs = v.delDia(f); const n = xs.length; const cu = cupoVisto(f); const hoy = f === hoyIso();
   const van = xs.filter(x => { const o = hojas.get(x.k); return o && o.paso >= 4; }).length;
   if (plegado) {
-    const txt = !pasado(f) ? ((P.cupos[f] || {}).causa || 'Sin cupo') : van === n && n ? n + (n === 1 ? ' salió' : ' salieron') : n ? cuantos(n, 'camión', 'camiones') : 'Nada';
+    const txt = !pasado(f) ? ((P.cambio && P.cambio.cupos && f in P.cambio.cupos ? P.cambio.motivo : causaCupo(f)) || 'Sin cupo') : van === n && n ? n + (n === 1 ? ' salió' : ' salieron') : n ? cuantos(n, 'camión', 'camiones') : 'Nada';
     return '<div class="sm-dia' + (pasado(f) ? '' : ' sm-feriado') + '"><button type="button" class="sm-abrir" data-dia="' + f + '" data-foco="dia|' + f + '" title="Ver el ' + enTexto(f) + '"><b>' + cortoDia(f) + '</b><span class="' + (van && van === n ? 'sm-verde' : '') + '">' + esc(txt) + '</span></button></div>';
   }
   const nota = hoy ? 'Hoy' : pasado(f) ? (van === n && n ? (n === 1 ? 'Salió' : 'Salieron todos') : 'Ya pasó') : !P.plan ? 'Sin plan' : n > cu ? (n - cu === 1 ? 'Sobra 1' : 'Sobran ' + (n - cu)) : n === cu ? 'Lleno' : 'Cabe' + (cu - n === 1 ? ' 1 más' : 'n ' + (cu - n) + ' más');
@@ -150,7 +150,8 @@ function cabezaDia(f, v, plegado, hojas) {
     (cambia ? '<button type="button" class="sm-cuenta ' + color + '" data-cupo="' + f + '" data-foco="cupo|' + f + '" aria-expanded="' + editando + '" aria-label="' + esc(cuantos(n, 'camión', 'camiones') + ' de ' + cu + '. Cambiar el cupo del ' + enTexto(f)) + '" title="' +
       (viejo ? 'El cupo cambió después de armar el plan (era ' + esc(deAntes) + '). Corra el motor.' : 'Cambiar el cupo del día') + '">' + cuenta + '</button>' : '<span class="sm-cuenta ' + color + '">' + cuenta + '</span>') +
     '</div><div class="sm-barra"><i class="' + color + '" style="width:' + Math.min(100, cu ? n / cu * 100 : n ? 100 : 0) + '%"></i></div>' +
-    (editando ? '<div class="sm-cupo"><span>Cupo</span><span class="sm-paso"><button type="button" data-cupo-paso="-1" data-f="' + f + '" data-foco="cupo-|' + f + '" aria-label="Un camión menos">−</button><b>' + cu + '</b><button type="button" data-cupo-paso="1" data-f="' + f + '" data-foco="cupo+|' + f + '" aria-label="Un camión más">+</button></span></div>' : '') + '</div>';
+    (editando ? '<div class="sm-cupo"><span>Cupo</span><span class="sm-paso"><button type="button" data-cupo-paso="-1" data-f="' + f + '" data-foco="cupo-|' + f + '" aria-label="Un camión menos">−</button><b>' + cu + '</b><button type="button" data-cupo-paso="1" data-f="' + f + '" data-foco="cupo+|' + f + '" aria-label="Un camión más">+</button></span>' +
+      (cu ? '<button type="button" class="btn" data-feriado="' + f + '" data-foco="feriado|' + f + '">Es feriado</button>' : '<button type="button" class="btn" data-abrir="' + f + '" data-foco="feriado|' + f + '">Abrir el día</button>') + '</div>' : '') + '</div>';
 }
 
 function tarjeta(c, lugar, v, hoja, lote, medida) {
@@ -220,6 +221,8 @@ function conectarCuadro(g) {
   al('[data-dia]', b => { const f = b.dataset.dia; const [quita, pone] = b.dataset.plegar ? [SEM.dias, SEM.cerrados] : [SEM.cerrados, SEM.dias]; quita.delete(f); pone.add(f); pintarPlan(); });
   al('[data-cupo]', b => { SEM.cupoDe = SEM.cupoDe === b.dataset.cupo ? null : b.dataset.cupo; pintarPlan(); });
   al('[data-cupo-paso]', b => moverCupo(b.dataset.f, Number(b.dataset.cupoPaso)));
+  al('[data-feriado]', b => ponerCupo(b.dataset.feriado, 0, 'Feriado'));
+  al('[data-abrir]', b => ponerCupo(b.dataset.abrir, META()));
   al('[data-ver]', b => verCamion(b.dataset.ver, true));
   al('[data-aviso]', b => { SEM.abierto = SEM.abierto === b.dataset.aviso ? null : b.dataset.aviso; pintarPlan(); });
   al('[data-asigna]', b => asignarTransportista(b.dataset.k, b.dataset.asigna));
@@ -278,11 +281,12 @@ function conectarArrastre(g) {
 }
 
 // ---------------------------------------------------------------- cupo del día (regla 7) y unidades de cada transportista
-function moverCupo(f, paso) {
+function moverCupo(f, paso) { ponerCupo(f, Math.max(0, Math.min(60, cupoVisto(f) + paso))); }
+function ponerCupo(f, n, causa) {                         // con causa: «Es feriado» la deja escrita y solo falta guardar
   if (P.cambio && P.cambio.tipo !== 'cupo') { libreDeCambios(); return; }
-  const cupos = Object.assign({}, P.cambio && P.cambio.cupos); cupos[f] = Math.max(0, Math.min(60, cupoVisto(f) + paso));
+  const cupos = Object.assign({}, P.cambio && P.cambio.cupos); cupos[f] = n;
   if (cupos[f] === cupoDe(f)) delete cupos[f];
-  const fs = Object.keys(cupos).sort(); const motivo = P.cambio && P.cambio.motivo;
+  const fs = Object.keys(cupos).sort(); const motivo = causa || P.cambio && P.cambio.motivo;
   P.cambio = fs.length ? { tipo: 'cupo', cupos, motivo, pide: 'Causa', causa: () => fs.some(x => cupos[x] !== META()),
     msj: 'Cupo del ' + lista(fs.map(x => enTexto(x) + ': ' + cupoDe(x) + ' → ' + cupos[x])) + '.',
     guardar: async nota => {

@@ -59,6 +59,18 @@ def test_armado_sin_el_titulo_de_proveedor():
         leer([x if x != "Cajas" else None for x in t])
 
 
+def test_una_marca_con_dos_nombres_es_la_misma():
+    """Los armados traen «DALTILE» y «DAL TILE»: si se guardan distinto, la OV y la OFC no llegan a las tarimas del repedido."""
+    b = io.BytesIO()
+    enc = ["Facts.", "Tarimas", "Cajas", "MT2", "PESO BRUTO", "DESCRIPCCION", "PROVEEDOR", "OV", "OFERTA", "CODIGO", "REFERENCIA", "COMENTARIOS POR CAMBIOS"]
+    pd.DataFrame([[None] * 7 + ["1 TRANSX"] + [None] * 4, [None] * 7 + ["HUB"] + [None] * 4, ["CAMION No. 1"] + [None] * 11, enc]
+                 + [[t, 1, 40, 50, 2000, "PISO", m, "2001", "7001", "100001", "GT 14-12", ""] for t, m in (("P1", "DALTILE"), ("P2", "Dal  Tile "))]).to_excel(b, header=False, index=False)
+    r = entradas.interpretar("1 TRANSX HUB LUNES 14-12.xlsx", b.getvalue())
+    assert r["documentos"] == [{"referencia": "GT 14-12", "proveedor": "DALTILE", "ov": "2001", "ofc": "7001", "pais": "GT"}]
+    assert {f["proveedor"] for f in r["armado"]["filas"]} == {"DALTILE"}
+    assert entradas.interpretar("documentos.csv", b"referencia;proveedor;ov;ofc\nGT 14-12;dal tile;2001;7001\n")["filas"][0]["proveedor"] == "DALTILE"
+
+
 # ---------------------------------------------------------------- leer el correo
 def test_facturas_de_una_celda():
     assert salidas.facturas("10003, 10004") == ["10003", "10004"] and salidas.facturas(None) == [] and salidas.facturas("S/F") == []

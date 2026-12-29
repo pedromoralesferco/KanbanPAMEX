@@ -111,6 +111,7 @@ Supabase/16_semana.sql  asignar transportista a mano y conservar los imprevistos
 Supabase/17_liga_facturas.sql liga cada factura al camión del plan por lo que lleva
 Supabase/18_motor_automatico.sql el motor corre solo en la nube (clave y reloj)
 Supabase/19_buzon_nube.sql el buzón se carga solo en la nube (memoria, lista cerrada y reloj)
+Supabase/20_bitacora.sql cada cambio queda registrado con lo que había antes
 PlanificacionLocal.cmd abre Planificación en esta computadora (docs/local.md)
 tests/                 pruebas del motor, de la API, de las reglas del 14/12 y regresión S49
 tools/                 servidor local y base simulada para probar

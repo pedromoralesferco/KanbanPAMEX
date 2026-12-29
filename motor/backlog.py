@@ -17,7 +17,7 @@ import pandas as pd
 
 from .correo import disponible_desde
 from .escenarios import semana_de
-from .repedido import PROVEEDOR
+from .repedido import proveedor
 
 FUENTE = "BI HUB"                                      # toda la lista entra y se reemplaza junta
 GT = timezone(timedelta(hours=-6))
@@ -92,8 +92,7 @@ def leer(filas: list[dict], pesos: dict | None = None) -> dict:
             continue
         fecha = f"{m[5]}-{int(m[4]):02d}-{int(m[3]):02d}"
         ref = f"{'TOTO' if destino == 'TOTO' else 'GT'} {fecha[8:]}-{fecha[5:7]}"
-        marca = " ".join(str(f.get("marca") or m[2]).upper().split())
-        prov = PROVEEDOR.get(marca, marca)
+        prov = proveedor(f.get("marca") or m[2])
         ov, ofc = str(f["ov"]).strip(), str(f.get("ofc_destino") or "").strip()
         if ofc:
             docs[(ref, prov)] = {"referencia": ref, "proveedor": prov, "ov": ov, "ofc": ofc, "pais": "GT"}

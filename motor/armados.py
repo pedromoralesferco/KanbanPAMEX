@@ -19,6 +19,8 @@ import re
 
 import pandas as pd
 
+from .repedido import proveedor
+
 DIAS_SEMANA = {"LUNES", "MARTES", "MIERCOLES", "MIÉRCOLES", "JUEVES", "VIERNES", "SABADO", "SÁBADO", "DOMINGO"}
 NECESARIAS = ("FACTS.", "TARIMAS", "CAJAS", "MT2", "PESO BRUTO", "DESCRIPCCION", "PROVEEDOR", "CODIGO")
 DESTINOS = {"HUB": "HUB", "TOTO": "TOTO", "TOTONICAPAN": "TOTO"}
@@ -119,7 +121,7 @@ def leer_armado(archivo, anio: int, nombre: str | None = None) -> pd.DataFrame:
                 "peso_bruto": _num(v[cols["PESO BRUTO"]]) or 0.0,
                 "descripcion": txt[cols["DESCRIPCCION"]],
                 "codigo": _cod(v[cols["CODIGO"]]),
-                "proveedor": txt[cols["PROVEEDOR"]].upper(),
+                "proveedor": proveedor(txt[cols["PROVEEDOR"]]),
                 "referencia": ref.upper() if ref else None,
                 "comentario": txt[cols["COMENTARIOS POR CAMBIOS"]] if "COMENTARIOS POR CAMBIOS" in cols else "",
             }

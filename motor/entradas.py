@@ -22,6 +22,7 @@ import pandas as pd
 
 from . import backlog, booking, correo, facturas, salidas, unidades
 from .escenarios import semana_de
+from .repedido import proveedor
 from .unidades import plano
 
 NUM = ["cajas", "m2", "peso_bruto", "adu", "meses", "disp", "crit", "urgente"]
@@ -119,8 +120,7 @@ def _tarimas(filas: list[dict]) -> list[dict]:
                 if t[c] is None:
                     errores.append(f"Fila {n}: {c} no es fecha (AAAA-MM-DD)")
         t["tipo"] = t.get("tipo", "REPEDIDO").upper()
-        for c in ("destino", "proveedor"):
-            t[c] = t.get(c, "").upper()
+        t["destino"], t["proveedor"] = t.get("destino", "").upper(), proveedor(t.get("proveedor"))
         if re.fullmatch(r"\d{1,6}", t.get("codigo", "")):
             t["codigo"] = t["codigo"].zfill(6)
         errores += [f"Fila {n}: falta {c}" for c in OBLIGATORIAS if c != "peso_bruto" and not f.get(c)]
@@ -182,7 +182,7 @@ def _documentos(enc: list[str], filas: list[list[str]]) -> list[dict]:
             errores.append(f"Fila {n}: falta la referencia")
         if not all(re.fullmatch(r"\d{1,12}", r[c]) for c in ("ov", "ofc")):
             errores.append(f"Fila {n}: ov y ofc deben ser números")
-        out.append({"referencia": r["referencia"].upper(), "proveedor": r.get("proveedor", "").upper() or "*", "ov": r["ov"], "ofc": r["ofc"],
+        out.append({"referencia": r["referencia"].upper(), "proveedor": proveedor(r.get("proveedor")) or "*", "ov": r["ov"], "ofc": r["ofc"],
                     "pais": r.get("pais", "").upper() or None})
     _fallar(errores)
     return out

@@ -35,8 +35,15 @@ COLUMNAS = {
 # además, para convertir el repedido en tarimas
 COLUMNAS_CARGA = {"DESCRIPCION PRODUCTO": "descripcion", "DESCRIPCION": "descripcion", "STOCK HIDALGO": "stock", "PALLETS": "pallets",
                   "CAJAS": "cajas", "METROS": "m2", "PESO": "peso"}
-# marca del repedido -> proveedor como lo nombra Importaciones en los armados (una carta porte por proveedor)
-PROVEEDOR = {"DAL TILE + DAL MONTE": "DALTILE", "KLIPEN": "FIRENZE"}
+# marca del repedido -> proveedor como lo nombra Importaciones en los armados (una carta porte por proveedor). Los armados
+# también traen «DAL TILE»: con dos nombres, la OV y la OFC de la marca no llegan a sus tarimas
+PROVEEDOR = {"DAL TILE + DAL MONTE": "DALTILE", "DAL TILE": "DALTILE", "KLIPEN": "FIRENZE"}
+
+
+def proveedor(marca) -> str:
+    """El nombre con el que se guarda una marca, venga de donde venga."""
+    m = " ".join(str(marca or "").upper().split())
+    return PROVEEDOR.get(m, m)
 MAX_PALLETS = 5_000
 
 
@@ -124,14 +131,13 @@ def leer_tarimas(archivo, referencia: str, destino: str, disponible: str, pesos:
             sin_peso.append(r["codigo"])
         elif kg_archivo and abs(kg / kg_archivo - 1) > 0.05:
             corregidos.append({"codigo": r["codigo"], "kg_repedido": round(kg_archivo / n, 1), "kg_real": round(kg / n, 1)})
-        marca = " ".join(str(r["marca"] or "").upper().split())
         cajas = _repartir(r["cajas"], n)
         for c in cajas:
             parte = c / r["cajas"]
             vistos[r["codigo"]] = vistos.get(r["codigo"], 0) + 1
             filas.append({"tarima_id": f"{destino} {ref} {r['codigo']}-{vistos[r['codigo']]}", "codigo": r["codigo"],
                           "descripcion": " ".join(str(limpio(r.get("descripcion")) or r["codigo"]).split()),
-                          "proveedor": PROVEEDOR.get(marca, marca) or "SIN MARCA", "cajas": c,
+                          "proveedor": proveedor(r["marca"]) or "SIN MARCA", "cajas": c,
                           "m2": round(r["m2"] * parte, 2) if limpio(r.get("m2")) else None, "peso_bruto": round(kg * parte, 2),
                           "destino": destino, "tipo": "REPEDIDO", "referencia": ref, "disponible": disponible,
                           "familia": limpio(r["familia"]), **{c: limpio(r.get(c)) for c in ("adu", "meses", "disp", "crit")},
