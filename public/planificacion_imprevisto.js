@@ -79,7 +79,7 @@ function tarimasDelImprevisto() {                        // del formulario a las
     if (kg > PESO_MAX()) throw new Error('Una tarima de «' + x.nombre + '» no puede pesar ' + num(kg) + ' kg.');
     if (cajas !== null && !(cajas > 0)) throw new Error('Las cajas de «' + x.nombre + '» son un número.');
     for (let i = 0; i < x.n; i++) out.push({ tarima_id: 'IMP-' + sello + '-' + dos(out.length + 1), codigo: /^\d{1,6}$/.test(codigo) ? codigo.padStart(6, '0') : codigo, descripcion: x.nombre, proveedor: String(x.marca).trim().toUpperCase(), cajas, m2: x.m2 || null,
-      peso_bruto: Math.round(kg * 100) / 100, destino: m.destino, tipo: 'REPEDIDO', urgente: m.clase === 'URGENTE' ? 1 : 0, crit: 0, familia: x.familia || null, referencia: ref, disponible: hoyIso(), ov: m.ov.trim() || null, ofc: m.ofc.trim() || null });
+      peso_bruto: Math.round(kg * 100) / 100, destino: m.destino, tipo: 'REPEDIDO', urgente: m.clase === 'URGENTE' ? 1 : 0, crit: 0, familia: x.familia || null, referencia: ref, disponible: m.dia, ov: m.ov.trim() || null, ofc: m.ofc.trim() || null });
   });
   return out;
 }
@@ -116,7 +116,7 @@ function resumenImprevisto(r, nuevas) {                  // en qué camiones ent
   const fact = [...tocados, ...quita].filter(k => hojas.has(k) && hojas.get(k).paso >= 2); const vobo = [...tocados, ...quita].filter(k => hojas.has(k) && hojas.get(k).paso === 1);
   const avisos = vobo.length ? ['El VOBO ya se pidió: avise a ' + lista([...new Set(vobo.map(k => hojas.get(k).transportista))]) + '.'] : [];
   if (nuevas.some(t => !t.ov || !t.ofc)) avisos.push('Falta su OV o su OFC: el triángulo sale en el camión para completarlas.');
-  return { lineas: L, tocados, avisos, msj: 'Imprevisto del ' + enTexto(r.dia) + ': ' + con.length + ' de ' + cuantos(entran.length, 'tarima', 'tarimas') + (con.length === 1 ? ' entra' : ' entran') + '.',
+  return { lineas: L, marcas: compararPlanes(P.filas, r.plan).marcas, avisos, msj: 'Imprevisto del ' + enTexto(r.dia) + ': ' + con.length + ' de ' + cuantos(entran.length, 'tarima', 'tarimas') + (con.length === 1 ? ' entra' : ' entran') + '.',
     bloqueo: !con.length ? 'Nada cabe ese día. Elija otro día o suba el cupo.' : fact.length ? 'Cambiaría un camión que ya tiene factura (' + lista([...agrupar(fact, k => k.slice(0, 10)).entries()].map(([f, ks]) => lista(ks.map(lugar)) + ' del ' + enTexto(f))) + '). Elija otro día.' : null };
 }
 async function guardarImprevisto(plan, r, total, tarifas) {

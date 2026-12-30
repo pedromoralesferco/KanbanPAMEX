@@ -12,7 +12,7 @@ async function cargarPrioridad() {
 }
 
 function ordenarCelda(cs) {                              // camiones de un día y destino en su orden
-  const o = new Map((P.prioridad || []).map(p => [p.fecha + '|' + p.destino + '|' + p.camion, p.orden]));
+  const o = new Map((P.cambio && P.cambio.propuesta ? [] : P.prioridad || []).map(p => [p.fecha + '|' + p.destino + '|' + p.camion, p.orden]));
   const de = c => o.has(c.fecha + '|' + c.destino + '|' + c.n) ? o.get(c.fecha + '|' + c.destino + '|' + c.n) : Infinity;
   return cs.slice().sort((a, b) => de(a) - de(b) || a.n - b.n);
 }
@@ -48,7 +48,8 @@ async function proponerMovimiento(k, fechaNueva, lugar) {
     });
     if (detalle.length) detalle.unshift({ t: destino + ' ' + lugarAntes + ' del ' + enTexto(fecha), q: 'Pasa al ' + enTexto(fechaNueva) + ', prioridad ' + lugar, p: [...c.marcas].join(' + ') + ' · el día ya estaba en su cupo, por eso se recorren los demás' });
     const avisos = avisosMovimiento(r, movidos, cams, destino);
-    P.cambio = { tipo: 'mover', k, celdas, motivo, pide: 'Motivo', tocados: new Set(movidos.map(m => m.c.k0)), detalle: detalle.length || avisos.length ? (detalle.length ? detalle : [{ t: destino + ' ' + lugarAntes + ' del ' + enTexto(fecha), q: 'Pasa al ' + enTexto(fechaNueva) + ', prioridad ' + lugar }]) : null, avisos,
+    const marcas = new Map(movidos.filter(m => m.a && m.a !== m.de).map(m => [m.c.k0, { de: m.de, a: m.a }])); if (!otroDia) marcas.set(c.k0, { prioridad: [lugarAntes, lugar] });
+    P.cambio = { tipo: 'mover', k, celdas, motivo, pide: 'Motivo', marcas, detalle: detalle.length || avisos.length ? (detalle.length ? detalle : [{ t: destino + ' ' + lugarAntes + ' del ' + enTexto(fecha), q: 'Pasa al ' + enTexto(fechaNueva) + ', prioridad ' + lugar }]) : null, avisos,
       msj: destino + ': de ' + enTexto(fecha) + ', prioridad ' + lugarAntes + ', a ' + (otroDia ? enTexto(fechaNueva) + ', ' : '') + 'prioridad ' + lugar + '.' + (pasos.length ? ' ' + (pasos.length === 1 ? 'Se recorre 1 camión' : 'Se recorren ' + pasos.length + ' camiones') + ' por el cupo.' : ''),
       guardar: async nota => {
         const { data, error } = await sb.rpc('desp_mover_camion', { ...args, p_nota: nota, p_simular: false }); if (error) throw error;
