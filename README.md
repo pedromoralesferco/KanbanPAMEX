@@ -47,6 +47,7 @@ Arma el plan de despachos por día y camión (HUB Escuintla, Toto y entregas dir
 - **Semana empezada**: el motor planifica desde el primer día que todavía se puede mover. Un día se cierra a las 4 pm del anterior (se costea), y hoy solo cuenta si un plan hecho antes de su cierre ya le había puesto camiones. Una semana terminada se arma completa.
 - **Se ve antes de guardar**: al cerrar un día o cambiar su cupo, el motor reacomoda la semana y enseña cómo queda (`servicio.reacomodar`); los camiones con factura, los que ya salieron y los días ya costeados no se tocan. Los que cambian salen en celeste con lo que les cambió («mar 5 → mié 6», «entran 2»); lo mismo al meter un imprevisto, mover un camión o correr el motor. Si el plan estaba confirmado, sigue vigente hasta confirmar el borrador nuevo.
 - **Procesos puntuales**: lo que no pasa siempre (una factura anulada, un imprevisto, un armado corregido), con lo que hace la app, lo que le toca a una persona y dónde queda el rastro: [docs/procesos_puntuales.md](docs/procesos_puntuales.md).
+- **Versión 2.0 (propuesta, sin construir)**: lo que la hoja de ruta todavía resuelve solo por correo (carta porte y manifiesto, aduana, custodia, descarga y llegada) y en qué orden conviene hacerlo: [docs/version_2.md](docs/version_2.md).
 - **En esta computadora**: `PlanificacionLocal.cmd` abre todo con base propia, carpeta de entradas y el motor automático. Ver [docs/local.md](docs/local.md).
 
 Pruebas y prueba local:
@@ -98,6 +99,7 @@ api/lectura.py         función Python en Vercel: lectura automática del buzón
 api/buzon.py           función Python en Vercel: carga sola lo que llega al buzón, con el mismo lector que la computadora
 api/motor.py           función Python en Vercel: el motor automático, sin nadie conectado
 docs/publicar.md       pasos para publicar y qué falta
+docs/version_2.md      cambios propuestos para la versión 2.0
 docs/conexion_graph.md permisos y variables para conectar el buzón
 motor/                 motor de despachos (motor.py, servicio.py, kpis.py, flota.py, graph.py, correo.py, unidades.py, lectores de armados, repedido y órdenes abiertas del BI)
 Supabase/07_planificacion_despachos.sql tablas y funciones de Planificación
