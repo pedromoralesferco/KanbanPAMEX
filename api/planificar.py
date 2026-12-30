@@ -4,7 +4,7 @@ Corre el motor de despachos. Es pura: no lee ni escribe la base y no usa secreto
 Solo atiende a usuarios con sesión de Supabase y rol en el módulo PAMEX: valida el token llamando a
 pamex.rol_actual() con la clave publishable (pública) y el JWT del usuario.
 
-Cuerpo: {"accion": "planificar" | "imprevisto", ...payload de motor.servicio}
+Cuerpo: {"accion": "planificar" | "imprevisto" | "reacomodar", ...payload de motor.servicio}
 Respuesta: {"plan": [...], "camiones": [...], "kpis": {...}, "log": [...]} o {"error": "..."}
 """
 from __future__ import annotations
@@ -48,6 +48,8 @@ class handler(BaseHTTPRequestHandler):
                 return self._responder(200, servicio.planificar(payload))
             if accion == "imprevisto":
                 return self._responder(200, servicio.imprevisto(payload))
+            if accion == "reacomodar":
+                return self._responder(200, servicio.reacomodar(payload))
             return self._responder(400, {"error": f"Acción desconocida: {accion}"})
         except servicio.ErrorEntrada as e:
             return self._responder(400, {"error": str(e)})

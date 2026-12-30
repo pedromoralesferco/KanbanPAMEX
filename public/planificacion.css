@@ -114,7 +114,11 @@ button.sm-cuenta { cursor: pointer; } button.sm-cuenta:hover { background: #F0EB
 .sm-tarjeta:hover { box-shadow: 0 2px 7px rgba(16,24,32,.2); }
 .sm-tarjeta[draggable=true] .sm-ver { cursor: grab; }
 .sm-tarjeta.sm-va { opacity: .4; }
-.sm-tarjeta.sm-tocada { border-color: #1F6E96; box-shadow: 0 0 0 1px #1F6E96; }
+.sm-tarjeta.sm-tocada { border-color: #8FBDD3; border-left: 4px solid #1F6E96; background: #E6F2F7; }
+.sm-tarjeta.sm-tocada .sm-asa { margin-left: -3px; }
+.sm-cambio { padding: 0 8px 7px 26px; margin-top: -1px; font-size: 13px; line-height: 1.3; color: #17506E; }
+.solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sm-cambio s { color: #595959; } .sm-cambio b { font-weight: 600; }
 .sm-tarjeta.sm-elegida { border-color: #101820; background: #FCEFC2; }
 .sm-tarjeta[data-cae]::before { content: ""; position: absolute; left: 0; right: 0; height: 3px; background: #1F6E96; pointer-events: none; }
 .sm-tarjeta[data-cae=antes]::before { top: -6px; } .sm-tarjeta[data-cae=despues]::before { bottom: -6px; }

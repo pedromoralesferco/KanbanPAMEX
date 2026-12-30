@@ -263,6 +263,74 @@ def planificar(payload: dict) -> dict:
     return {"plan": _json(plan), "camiones": camiones, "pedido": pedido, "kpis": kp, "log": aviso + log + log_f, "modo": modo, "cupos": usados}
 
 
+def reacomodar(payload: dict) -> dict:
+    """Vuelve a armar la semana sobre un plan que ya existe cuando cambia el cupo de un día (un feriado, por ejemplo).
+    payload: el de planificar con cupo_total, más plan (filas del plan que se está viendo), cerrados [{fecha, destino, camion}] y
+    cambian [fechas]. No se tocan los camiones de cerrados (con factura o que ya salieron) ni los de un día que ya se costeó, salvo que sea
+    uno de los que cambian: ocupan su plataforma y lo demás se acomoda alrededor. Las tarimas que vengan solo en `tarimas` también entran."""
+    dias = sorted(payload.get("dias") or [])
+    p = _parametros(payload.get("parametros"))
+    tarifas = K.Tarifas.desde(payload.get("tarifas"))
+    plan = pd.DataFrame(payload.get("plan") or [])
+    if plan.empty:
+        raise ErrorEntrada("No hay plan que reacomodar.")
+    for c in NUMERO + ["camion_plan"]:
+        plan[c] = pd.to_numeric(plan[c], errors="coerce") if c in plan else float("nan")
+    for c in ("transportista", "movido"):
+        if c not in plan:
+            plan[c] = None
+    ahora = pd.Timestamp(payload["ahora"]) if payload.get("ahora") else None
+    costeado = {d for d in dias if ahora is not None and ahora >= M.cierre_dia(d)} - set(payload.get("cambian") or [])
+    cerrados = {(str(c["fecha"]), str(c["destino"]), int(c["camion"])) for c in payload.get("cerrados") or []}
+    clave = [(str(f), str(d), int(n)) if pd.notna(n) else None for f, d, n in zip(plan.fecha_plan, plan.destino, plan.camion_plan)]
+    quieta = pd.Series([k is not None and (k in cerrados or k[0] in costeado) for k in clave], index=plan.index)
+    fijas = plan[quieta]
+    ocupados = {k for k, q in zip(clave, quieta) if q}
+
+    total = _sin_mudanza({d: _cupo_total(payload, dias).get(d, p.plataformas_default) for d in dias}, p)
+    cupo = {d: 0 if d in costeado else max(0, total[d] - sum(k[0] == d for k in ocupados)) for d in dias}
+    parametros = {**(payload.get("parametros") or {})}
+    if p.tope_semanal is not None:
+        parametros["tope_semanal"] = max(0, p.tope_semanal - len(ocupados))
+    ids = set(fijas.tarima_id)
+    mueven = [t for t in payload.get("tarimas") or [] if t.get("tarima_id") not in ids]
+    r = {"plan": [], "log": [], "kpis": {}}
+    if mueven:
+        r = planificar({**payload, "tarimas": mueven, "cupo_total": cupo, "cupos": None, "parametros": parametros})
+    nuevo = pd.DataFrame(r["plan"])
+    if len(nuevo):
+        era = {t: m for t, m in zip(plan.tarima_id, plan.movido) if m == "IMPREVISTO"}      # sigue siendo el imprevisto que alguien pidió
+        nuevo["movido"] = nuevo.tarima_id.map(era)
+        nuevo["camion_plan"] = pd.to_numeric(nuevo.camion_plan, errors="coerce")
+        usados = {}
+        for f, d, n in ocupados:
+            usados.setdefault((f, d), set()).add(n)
+        for (f, d), quedan in usados.items():                                             # los números de los que no se tocan no se repiten
+            suyos = (nuevo.fecha_plan == f) & (nuevo.destino == d) & nuevo.camion_plan.notna()
+            otro = {}
+            for n in sorted(nuevo[suyos].camion_plan.unique()):
+                x = int(n)
+                while x in quedan or x in otro.values():
+                    x += 1
+                otro[n] = x
+            nuevo.loc[suyos, "camion_plan"] = nuevo[suyos].camion_plan.map(otro)
+    junto = pd.concat([x for x in (fijas, nuevo) if len(x)], ignore_index=True)
+    con = {k: t for k, t, q in zip(clave, plan.transportista, quieta) if q and isinstance(t, str) and t}
+    junto, camiones, pedido, log_f = _flota(junto, dias, tarifas, payload, con)
+    kp = K.resumen(junto[junto.clase != "DIRECTA"], dias, p, tarifas, payload.get("cortes"), payload.get("hasta"))
+    kp["directas_tarimas"] = int((junto.clase == "DIRECTA").sum())
+    kp["plataformas"] = len(camiones)
+    kp.update(_cuadros(camiones, dias, total, p))
+    kp["costo_total_q"] = round(sum(c.get("costo_q") or 0 for c in camiones), 2)
+    kp["flete_q"] = round(sum(c.get("flete_q") or 0 for c in camiones), 2)
+    kp["por_asignar"] = sum(x["camiones"] for x in pedido if not x["transportista"])
+    if r["kpis"].get("conserva"):
+        kp["conserva"] = r["kpis"]["conserva"]
+    log = [f"{len(ocupados)} camión/es no se tocaron: ya tienen factura, ya salieron o su día ya se costeó"] if ocupados else []
+    return {"plan": _json(junto), "camiones": camiones, "pedido": pedido, "kpis": kp, "log": log + r["log"] + log_f, "cupos": {"total": total},
+            "fijos": sorted("|".join(map(str, k)) for k in ocupados)}
+
+
 def _caps_imprevisto(plan: pd.DataFrame, dias: list[str], destino: str, total: dict, p: M.Parametros, mudanza: bool = False) -> dict:
     """Con cupo total: el destino puede usar sus camiones del día más las plataformas libres del día (sin pasar el tope
     semanal ni, si no es mudanza, los cuadros de prioridades del día). Cuenta solo los camiones de su grupo."""

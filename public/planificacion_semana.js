@@ -93,7 +93,7 @@ function limpiarSemana(todo) {                           // al cambiar de plan o
 }
 function deshacerCambio() { const t = P.cambio && P.cambio.tipo; P.cambio = null; SEM.cupoDe = null; if (SEM.panel === 'cambio') SEM.panel = SEM.sel ? 'camion' : null; SEM.msj = null; pintarPlan(); return t; }
 async function guardarCambio() {
-  const x = P.cambio; if (!x || x.bloqueo || SEM.ocupado) return;
+  const x = P.cambio; if (!x || x.bloqueo || x.espera || SEM.ocupado) return;
   const motivo = (x.motivo || '').trim();
   if (x.causa && x.causa() && !motivo) { decir('Escriba la causa para guardarlo.', 'mal'); const i = $('pie-motivo'); if (i) i.focus(); return; }
   await ocupar('Guardando…', () => x.guardar(motivo || null));
@@ -122,7 +122,7 @@ function pintarPlan() {
       const cs = v.celda(f, d);
       if (plegado(f)) return '<div class="sm-celda sm-plegada' + (pasado(f) ? '' : ' sm-feriado') + '">' + (cs.length || '') + '</div>';
       return '<div class="sm-celda' + (f === hoyIso() ? ' sm-hoy' : '') + (pasado(f) ? ' sm-pasada' : '') + '" data-fecha="' + f + '" data-destino="' + esc(d) + '">' +
-        cs.map((c, i) => tarjeta(c, i + 1, v, hojas.get(claveCam(c)), lotes.get(claveCam(c)), angosto)).join('') + '</div>';
+        cs.map((c, i) => tarjeta(c, i + 1, v, hojas.get(claveAntes(claveCam(c))), lotes.get(claveCam(c)), angosto)).join('') + '</div>';
     }).join('') + '</div>';
   });
   const fuera = ((P.cambio && P.cambio.filas) || P.filas).filter(t => !/^\d{4}-/.test(t.fecha_plan)).length;
@@ -156,7 +156,7 @@ function cabezaDia(f, v, plegado, hojas) {
 
 function tarjeta(c, lugar, v, hoja, lote, medida) {
   const k = claveCam(c); const avisos = P.cambio && P.cambio.filas ? [] : avisosCamion(c, hoja, lote); const a = avisos[0]; const paso = hoja ? hoja.paso : 0;
-  const elegido = SEM.panel === 'camion' && SEM.sel === k; const abierto = SEM.abierto === k && a; const toca = P.cambio && P.cambio.tocados && P.cambio.tocados.has(k);
+  const elegido = SEM.panel === 'camion' && SEM.sel === k; const abierto = SEM.abierto === k && a; const toca = marcaDe(k);
   const mueve = sePuedeMover() && !P.cambio && paso < 4; const marcas = [...c.marcas].join(' + ');
   const urg = c.clases.URGENTE || 0; const book = c.clases.BOOKING || 0;
   const ayuda = [marcas, c.tarimas.length + ' tarimas', num(c.kg) + ' kg', 'cuadro ' + nCam(c.n), urg && cuantos(urg, 'urgente', 'urgentes'), book && book + ' de booking', c.atr && cuantos(c.atr, 'atrasada', 'atrasadas'), esMudanza(c.n) && 'mudanza'].filter(Boolean).join(' · ');
@@ -164,7 +164,7 @@ function tarjeta(c, lugar, v, hoja, lote, medida) {
     '<button type="button" class="sm-ver" data-ver="' + esc(k) + '" data-foco="ver|' + esc(k) + '" aria-pressed="' + elegido + '" title="' + esc(ayuda) + '">' + (mueve ? ASA : '') + '<b class="sm-n">' + lugar + '</b><span class="sm-dato"><span class="sm-marcas">' + esc(marcas) + '</span><span class="sm-sub"><span>' +
     esc((esMudanza(c.n) ? 'Mudanza · ' : '') + (c.transportista || 'Sin transportista')) + ' · ' + c.tarimas.length + ((a ? 1 : 0) + (paso ? 1 : 0) + (SEM.panel ? 1 : 0) > 1 ? '' : paso ? ' tar.' : medida) + '</span>' + pildora(paso) + '</span></span></button>' +
     (a ? '<button type="button" class="sm-aviso" data-aviso="' + esc(k) + '" data-foco="aviso|' + esc(k) + '" aria-expanded="' + !!abierto + '" aria-label="' + esc(avisos.map(x => x.txt).join('. ')) + '" title="' + esc(avisos.map(x => x.txt).join('. ')) + '">' + triangulo(a.rojo) + '</button>' : '') + '</div>' +
-    (abierto ? '<div class="sm-arreglo">' + arreglo(c, a, v) + '</div>' : '') + '</div>';
+    (toca ? lineaMarca(toca) : '') + (abierto ? '<div class="sm-arreglo">' + arreglo(c, a, v) + '</div>' : '') + '</div>';
 }
 
 // Completar el dato que falta, dentro de la tarjeta
@@ -287,13 +287,19 @@ function ponerCupo(f, n, causa) {                         // con causa: «Es fer
   const cupos = Object.assign({}, P.cambio && P.cambio.cupos); cupos[f] = n;
   if (cupos[f] === cupoDe(f)) delete cupos[f];
   const fs = Object.keys(cupos).sort(); const motivo = causa || P.cambio && P.cambio.motivo;
-  P.cambio = fs.length ? { tipo: 'cupo', cupos, motivo, pide: 'Causa', causa: () => fs.some(x => cupos[x] !== META()),
-    msj: 'Cupo del ' + lista(fs.map(x => enTexto(x) + ': ' + cupoDe(x) + ' → ' + cupos[x])) + '.',
+  const antes = P.cambio || {}; const dice = lista(fs.map(x => nombreDia(x) + (cupos[x] ? ': cupo ' + cupoDe(x) + ' → ' + cupos[x] : ' cerrado')));
+  P.cambio = fs.length ? { tipo: 'cupo', cupos, motivo, dice, pide: 'Causa', causa: () => fs.some(x => cupos[x] !== META()), msj: dice + '.',
+    filas: antes.filas, marcas: antes.marcas, era: antes.era, propuesta: antes.propuesta,      // mientras calcula sigue a la vista lo anterior
     guardar: async nota => {
       const { error } = await sb.rpc('desp_guardar_cupos', { p_filas: fs.map(x => ({ fecha: x, plataformas: cupos[x], causa: nota })) }); if (error) throw error;
-      SEM.cupoDe = null; P.cambio = null; await cargarSemana();
-      decir('Cupo guardado.' + (P.plan ? ' Corra el motor para que el plan lo tome en cuenta.' : ''), 'ok');
+      const x = P.cambio, plan = P.plan, conf = P.planes.find(p => p.estado === 'confirmado'); let id = null, mal = null;
+      if (x.propuesta) try { id = await guardarPropuesta(x, nota); } catch (e) { mal = Pamex.error(e); }
+      SEM.cupoDe = null; P.cambio = null; if (SEM.panel === 'cambio' || SEM.panel === 'camion') SEM.panel = SEM.sel = null;
+      await cargarSemana(); if (id) await elegirPlan(id);
+      if (mal) throw new Error('El cupo quedó guardado, pero el plan no se actualizó: ' + mal);
+      decir(!x.propuesta ? 'Cupo guardado.' + (plan ? ' Corra el motor para que el plan lo tome en cuenta.' : '') : 'Cupo guardado y semana reacomodada en el borrador v' + P.plan.version + '.' + (conf ? ' Confírmelo para que reemplace al v' + conf.version + '.' : ''), 'ok');
     } } : null;
+  if (P.cambio) proponerCupo(P.cambio, fs); else { clearTimeout(SEM.calculo); if (SEM.panel === 'cambio') SEM.panel = SEM.sel ? 'camion' : null; }
   SEM.msj = null; pintarPlan();
 }
 function filasCapacidad(v, columnas, plegado) {
@@ -337,7 +343,7 @@ function verCamion(k, alternar) {                        // desde la tarjeta o d
 function pintarPanel(v, hojas, lotes) {
   const a = $('sem-panel'); const estaba = a.dataset.que; a.dataset.que = SEM.panel ? SEM.panel + (SEM.sel || '') : ''; const cab = t => '<div class="sm-panel-cab"><h2>' + esc(t) + '</h2><button type="button" class="sm-equis" data-hacer="cerrar" data-foco="cerrar" aria-label="Cerrar">' + EQUIS + '</button></div>';
   let h = '', nombre = '';
-  if (SEM.panel === 'camion') { const x = v.todas.find(y => y.k === SEM.sel); if (x) { h = panelCamion(x, v, hojas.get(x.k), lotes.get(x.k), cab); nombre = 'Detalle del camión'; } }
+  if (SEM.panel === 'camion') { const x = v.todas.find(y => y.k === SEM.sel); if (x) { h = panelCamion(x, v, hojas.get(claveAntes(x.k)), P.cambio && P.cambio.era ? null : lotes.get(x.k), cab); nombre = 'Detalle del camión'; } }
   else if (SEM.panel === 'fuera') { h = cab('No caben en la semana') + panelFuera(); nombre = 'Tarimas sin cupo'; }
   else if (SEM.panel === 'cambio' && P.cambio && P.cambio.detalle) { h = cab('Qué cambia') + renglones(P.cambio.detalle) + avisosHtml(P.cambio.avisos); nombre = 'Qué cambia'; }
   else if (SEM.panel === 'motor' && SEM.resultado) { h = cab('Qué cambió') + renglones(SEM.resultado.cambios) + (SEM.resultado.log.length ? '<details class="sm-notas"><summary>Notas del motor</summary><ul>' + SEM.resultado.log.map(l => '<li>' + esc(l.replace(/\d{4}-\d{2}-\d{2}/g, m => enTexto(m))) + '</li>').join('') + '</ul></details>' : ''); nombre = 'Qué cambió'; }
@@ -357,13 +363,13 @@ const renglones = xs => '<div class="sm-renglones">' + xs.map(x => '<div><b>' + 
 const avisosHtml = xs => (xs || []).length ? '<ul class="sm-avisos">' + xs.map(x => '<li>' + triangulo(x.rojo, 16) + '<span>' + esc(x.txt || x) + '</span></li>').join('') + '</ul>' : '';
 
 function panelCamion(x, v, hoja, lote, cab) {
-  const c = x.c; const k = x.k; const paso = hoja ? hoja.paso : 0; const [f0] = k.split('|'); const u = unidadDe(f0, c.destino, c.n);
+  const c = x.c; const k = x.k; const paso = hoja ? hoja.paso : 0; const [f0, , n0] = (claveAntes(k) || '').split('|'); const u = f0 ? unidadDe(f0, c.destino, Number(n0)) : null;
   const avisos = avisosCamion(c, hoja, lote); const max = PESO_MAX(); const mueve = sePuedeMover() && (!P.cambio || P.cambio.tipo === 'mover' && P.cambio.k === k) && paso < 4;
   const enCelda = v.celda(x.fecha, x.destino).length; const fact = hoja ? hoja.fs.map(f => f.factura) : [];
   const dias = P.dias.filter(f => f !== x.fecha && !pasado(f) && cupoDe(f) > 0);
   return cab(x.destino + ' ' + x.lugar) + '<div class="sm-quien"><b>' + esc([...c.marcas].join(' + ')) + '</b><span>' + nombreDia(x.fecha) + '</span><span class="' + (c.transportista ? '' : 'sm-rojo') + '">' + esc(c.transportista || 'Sin transportista') + (u && u.cabezal ? '<span class="no-invitado"> · ' + esc(u.cabezal) + '</span>' : '') + '</span></div>' +
     (paso ? '<div class="sm-etapa">' + pildora(paso) + (fact.length ? '<span>' + (fact.length > 1 ? 'Facturas ' : 'Factura ') + esc(lista(fact)) + '</span>' : '') + '</div>' : '') +
-    '<div class="sm-peso"><div><span>' + cuantos(c.tarimas.length, 'tarima', 'tarimas') + '</span><span>' + num(c.kg) + ' de ' + num(max) + ' kg</span></div><div class="sm-barra sm-gruesa"><i class="' + (c.kg > max ? 'sm-rojo' : 'sm-verde') + '" style="width:' + Math.min(100, c.kg / max * 100) + '%"></i></div></div>' +
+    (marcaDe(k) ? lineaMarca(marcaDe(k)) : '') + '<div class="sm-peso"><div><span>' + cuantos(c.tarimas.length, 'tarima', 'tarimas') + '</span><span>' + num(c.kg) + ' de ' + num(max) + ' kg</span></div><div class="sm-barra sm-gruesa"><i class="' + (c.kg > max ? 'sm-rojo' : 'sm-verde') + '" style="width:' + Math.min(100, c.kg / max * 100) + '%"></i></div></div>' +
     avisosHtml(avisos.map(a => ({ rojo: a.rojo, txt: a.txt.replace(/\.$/, '') + '.' }))) +
     (mueve && paso >= 2 ? '<p class="sm-aclara">Ya tiene factura: puede cambiar de lugar en el día, pero no de día.</p>' : '') +
     (mueve && enCelda > 1 ? '<div class="sm-grupo"><span>Prioridad en el día</span><div><button type="button" class="btn" data-paso-prio="-1" data-foco="subir"' + (x.lugar === 1 ? ' disabled' : '') + '>Subir</button><button type="button" class="btn" data-paso-prio="1" data-foco="bajar"' + (x.lugar === enCelda ? ' disabled' : '') + '>Bajar</button></div></div>' : '') +
@@ -414,7 +420,7 @@ async function correrMotor() {
     await recargarPlanes(id);
     const cams = camionesDe(P.filas).length; const fuera = P.filas.filter(t => !/^\d{4}-/.test(t.fecha_plan)).length;
     const cambios = antes ? diferencias(filasAntes, P.filas) : [];
-    SEM.resultado = { antes, log: r.log || [], cambios: cambios.length ? cambios : [{ t: 'Sin cambios', q: antes ? 'El motor llegó al mismo plan.' : 'Es el primer plan de la semana.' }],
+    SEM.resultado = { antes, marcas: antes ? compararPlanes(filasAntes, P.filas).marcas : null, log: r.log || [], cambios: cambios.length ? cambios : [{ t: 'Sin cambios', q: antes ? 'El motor llegó al mismo plan.' : 'Es el primer plan de la semana.' }],
       txt: 'El motor armó el v' + P.plan.version + ': ' + cuantos(cams, 'camión', 'camiones') + ' y ' + num(P.filas.length - fuera) + ' tarimas' + (fuera ? '; ' + num(fuera) + (fuera === 1 ? ' no cabe' : ' no caben') : '') + '.' + (salieron ? ' ' + num(salieron) + ' ya habían salido.' : '') +
         (prioAntes && prioAntes.length ? ' Los cambios de prioridad a mano no pasan al nuevo.' : '') };
     SEM.msj = null; pintarPlan();
@@ -485,9 +491,9 @@ function pintarPie() {
   let txt = SEM.msj ? SEM.msj.txt : null, mal = SEM.msj && SEM.msj.tipo === 'mal', h = '', activo = false;
   if (SEM.ocupado) txt = SEM.ocupado;
   else if (x) {
-    activo = true; txt = txt || x.bloqueo || x.msj; mal = mal || !!x.bloqueo;
+    activo = true; txt = txt || x.bloqueo || (x.espera ? x.dice + '. Acomodando la semana…' : x.msj); mal = mal || !!x.bloqueo;
     h = (x.pide ? '<input type="text" id="pie-motivo" maxlength="200" aria-label="' + (x.pide === 'Causa' ? 'Causa del cambio' : 'Motivo del cambio') + '" placeholder="' + esc(x.pide === 'Causa' ? 'Causa' : 'Motivo (opcional)') + '" value="' + esc(x.motivo || '') + '">' : '') +
-      (x.detalle && SEM.panel !== 'cambio' ? b('detalle', 'Qué cambia', 'btn-sutil') : '') + b('deshacer', 'Deshacer') + b('guardar', 'Guardar cambio', 'btn-primario', x.bloqueo ? ' disabled' : '');
+      (x.detalle && SEM.panel !== 'cambio' ? b('detalle', 'Qué cambia', 'btn-sutil') : '') + b('deshacer', 'Deshacer') + b('guardar', 'Guardar cambio', 'btn-primario', x.bloqueo || x.espera ? ' disabled' : '');
   } else if (SEM.pregunta) {
     activo = true; const sin = camionesDe(P.filas).filter(c => !c.transportista && !pasado(c.fecha)).length;
     const q = { motor: ['El motor vuelve a armar la semana con los datos de ahora. ' + (p ? 'El plan que está viendo no se borra.' : ''), 'Sí, correr'],
