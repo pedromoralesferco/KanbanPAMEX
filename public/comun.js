@@ -59,17 +59,30 @@ const Pamex = {
   },
 
   // Exige sesión y rol en el módulo. Devuelve el rol o redirige.
-  async exigirAcceso(rolesPermitidos) {
+  // Planificación y Operación tienen permisos aparte: modulo = 'planificacion' o, sin decirlo, Operación.
+  async exigirAcceso(rolesPermitidos, modulo) {
     const s = await Pamex.sesion();
     if (!s) { window.location.replace('index.html'); return null; }
     Pamex.email = s.user && s.user.email;
-    const { data, error } = await sb.rpc('rol_actual');
+    const { data, error } = await sb.rpc(modulo === 'planificacion' ? 'desp_rol_actual' : 'rol_actual');
     if (error) { Pamex.bloquear(Pamex.error(error)); return null; }
-    if (!data) { Pamex.bloquear('Su usuario (' + Pamex.email + ') no tiene acceso al módulo PAMEX. Pida a un administrador que le asigne un rol.'); return null; }
+    if (!data) { Pamex.bloquear('Su usuario (' + Pamex.email + ') no tiene acceso a ' + (modulo === 'planificacion' ? 'Planificación' : 'Operación') + '. Pídaselo a un administrador de ese módulo.'); return null; }
     Pamex.rol = data;
     if (rolesPermitidos && rolesPermitidos.indexOf(data) < 0) { window.location.replace('menu.html'); return null; }
     Pamex.pintarUsuario();
     return data;
+  },
+
+  // El menú enseña solo los módulos a los que la persona entra
+  async menu() {
+    const s = await Pamex.sesion();
+    if (!s) { window.location.replace('index.html'); return; }
+    Pamex.email = s.user && s.user.email; document.getElementById('usuario').textContent = Pamex.email;
+    const [pla, ope] = await Promise.all([sb.rpc('desp_rol_actual'), sb.rpc('rol_actual')]);
+    if (pla.error || ope.error) { Pamex.bloquear(Pamex.error(pla.error || ope.error)); return; }
+    if (!pla.data && !ope.data) { Pamex.bloquear('Su usuario (' + Pamex.email + ') todavía no tiene acceso a ningún módulo. Pídaselo a un administrador.'); return; }
+    document.querySelector('[data-modulo=planificacion]').hidden = !pla.data; document.querySelector('[data-modulo=operacion]').hidden = !ope.data;
+    document.querySelector('.menu-opciones').hidden = false;
   },
 
   pintarUsuario() {
@@ -80,7 +93,7 @@ const Pamex = {
 
   bloquear(texto) {
     const main = document.querySelector('main');
-    if (main) main.innerHTML = '<div class="bloqueo"><h2>Sin acceso</h2><p>' + Pamex.esc(texto) + '</p><button class="btn" onclick="Pamex.salir()">Cerrar sesión</button></div>';
+    if (main) main.innerHTML = '<div class="bloqueo"><h2>Sin acceso</h2><p>' + Pamex.esc(texto) + '</p>' + (document.querySelector('.menu-opciones') ? '' : '<a class="btn" href="menu.html">Ir al menú</a> ') + '<button class="btn" onclick="Pamex.salir()">Cerrar sesión</button></div>';
   },
 
   async salir() {

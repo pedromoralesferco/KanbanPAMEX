@@ -52,7 +52,7 @@
     const a = d.getUTCFullYear(); return a + '-S' + String(Math.ceil(((d - Date.UTC(a, 0, 1)) / 864e5 + 1) / 7)).padStart(2, '0'); };
 
   const rpcs = {
-    rol_actual: () => 'admin',
+    rol_actual: () => 'admin', desp_rol_actual: () => 'admin', desp_usuarios: () => [],
     desp_cargar_tarimas: a => {
       db.desp_tarima = db.desp_tarima.filter(t => t.semana !== a.p_semana || (a.p_fuente ? t.fuente !== a.p_fuente : t.fuente === 'MUDANZA'))
         .concat(a.p_filas.map(t => ({ ...t, semana: a.p_semana, fuente: a.p_fuente || null, cargado_en: ahora() })));

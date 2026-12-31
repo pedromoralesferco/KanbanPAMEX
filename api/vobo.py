@@ -3,7 +3,7 @@
 Cuerpo: {"plan_id", "fecha", "destino", "transportista"}
 Respuesta: asunto, para y cc (los del último VOBO de ese transportista y destino, si el buzón está conectado), texto, camiones con su
 contenido, y el armado en Excel (base64) con el formato de Importaciones. La página lo enseña; una persona lo adjunta y lo envía.
-Lee el plan con la sesión de quien pide, así que valen sus permisos. Solo aprobador o admin.
+Lee el plan con la sesión de quien pide, así que valen sus permisos. Solo operador o admin.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from motor import correo, graph, vobo, web  # noqa: E402
-from motor.web import leer_cuerpo, responder, rol_del_usuario  # noqa: E402
+from motor.web import PLANIFICAN, leer_cuerpo, responder, rol_del_usuario  # noqa: E402
 from tools.local.corredor import Base, ErrorBase  # noqa: E402
 
 
@@ -55,8 +55,8 @@ class handler(BaseHTTPRequestHandler):
         auth = self.headers.get("Authorization", "")
         if not auth.startswith("Bearer "):
             return responder(self, 401, {"error": "Inicie sesión."})
-        if rol_del_usuario(auth[7:]) not in ("aprobador", "admin"):
-            return responder(self, 403, {"error": "Solo aprobador o administrador puede pedir el VOBO."})
+        if rol_del_usuario(auth[7:]) not in PLANIFICAN:
+            return responder(self, 403, {"error": "Solo operador o administrador puede pedir el VOBO."})
         try:
             p = json.loads(cuerpo or b"")
             if not isinstance(p, dict):

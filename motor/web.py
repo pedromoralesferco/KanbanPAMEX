@@ -9,13 +9,14 @@ import urllib.request
 URL_PUBLICA, LLAVE_PUBLICA = "https://bxlmxedecchderpzkqyg.supabase.co", "sb_publishable_FA1zcW_uLZGX5EvaYgmCUg_PHUIqxRj"   # las de public/config.js
 SUPABASE_URL = os.environ.get("SUPABASE_URL", URL_PUBLICA)
 SUPABASE_KEY = os.environ.get("SUPABASE_PUBLISHABLE_KEY", LLAVE_PUBLICA)
-ROLES = {"lector", "aprobador", "admin"}
+PLANIFICAN = ("operador", "admin")       # trabajan el plan; Ajustes, solo admin, y eso lo cuida la base
+ROLES = {"lector", *PLANIFICAN}
 
 
 def rol_del_usuario(token: str) -> str | None:
-    """Rol del usuario en el módulo, o None si el token no es válido o no tiene rol."""
+    """Rol del usuario en Planificación (aparte del de Operación), o None si el token no es válido o no tiene rol."""
     req = urllib.request.Request(
-        f"{SUPABASE_URL}/rest/v1/rpc/rol_actual", data=b"{}", method="POST",
+        f"{SUPABASE_URL}/rest/v1/rpc/desp_rol_actual", data=b"{}", method="POST",
         headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {token}", "Content-Type": "application/json",
                  "Content-Profile": "pamex", "Accept-Profile": "pamex"})
     try:

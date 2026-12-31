@@ -37,7 +37,7 @@ create unique index if not exists desp_plan_escenario on pamex.desp_plan (semana
 alter table pamex.desp_evento drop constraint if exists desp_evento_tipo_check;
 alter table pamex.desp_evento add constraint desp_evento_tipo_check check (tipo in ('anulacion','corrida','imprevisto','ajuste_manual','confirmacion',
   'descarte','carga','cupo','config','tarifa','transportista','pedido','unidad','disponibilidad','pesos','escenario','escenarios','documentos',
-  'salida','vobo','prioridad'));                                  -- 'salida', 'vobo' y 'prioridad' los usan 12, 13 y 15: así este script se puede repetir después
+  'salida','vobo','prioridad','rol'));                                  -- 'salida', 'vobo' y 'prioridad' los usan 12, 13 y 15; 'rol', 21: así este script se puede repetir después
 
 alter table pamex.desp_escenario enable row level security;
 drop policy if exists desp_escenario_leer on pamex.desp_escenario;

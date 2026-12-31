@@ -6,7 +6,7 @@
 const BT = { f: 'todo', q: '', filas: [] };
 const TIPO_BITACORA = { plan: ['Plan', 'vobo'], fac: ['Hoja de ruta', 'fact'], anu: ['Anulada', 'urg'], aj: ['Datos', 'salio'] };
 const GRUPO_EVENTO = { corrida: 'plan', confirmacion: 'plan', descarte: 'plan', prioridad: 'plan', imprevisto: 'plan', cupo: 'plan', ajuste_manual: 'plan', vobo: 'fac', salida: 'fac', pedido: 'fac', unidad: 'fac', anulacion: 'anu',
-  disponibilidad: 'aj', tarifa: 'aj', transportista: 'aj', config: 'aj', documentos: 'aj', carga: 'aj', pesos: 'aj' };
+  disponibilidad: 'aj', tarifa: 'aj', transportista: 'aj', config: 'aj', documentos: 'aj', carga: 'aj', pesos: 'aj', rol: 'aj' };
 
 // una anulación vale desde la hora de su correo, aunque la app lo lea después
 function cuandoEvento(e) { return new Date(e.tipo === 'anulacion' && e.detalle && e.detalle.correo_en || e.creado_en).getTime(); }
@@ -98,6 +98,7 @@ function fraseEvento(e, xs) {                            // [qué cambió, detal
     }
     case 'documentos': return ['OV y OFC guardadas en ' + cuantos(d.filas, 'marca', 'marcas'), [(d.cambios || []).map(fraseDocumento).join('. '), d.fuente ? 'De ' + d.fuente : ''].filter(Boolean).join('. ')];
     case 'carga': return [cuantos(d.tarimas, 'tarima cargada', 'tarimas cargadas'), d.fuente ? d.fuente === 'MUDANZA' ? 'Lista de mudanza' : d.fuente === 'BI HUB' ? 'Órdenes abiertas del BI para el HUB' : d.fuente.charAt(0).toUpperCase() + d.fuente.slice(1) : 'Por CSV'];
+    case 'rol': return !d.despues ? ['Se quitó el acceso a ' + d.correo, 'Era ' + nombreRol(d.antes)] : !d.antes ? [d.correo + ' entra como ' + nombreRol(d.despues)] : [d.correo + ': de ' + nombreRol(d.antes) + ' a ' + nombreRol(d.despues)];
     case 'pesos': return ['Peso real de ' + cuantos(d.skus, 'producto', 'productos'), d.nota ? 'De ' + d.nota : ''];
   }
   return [e.tipo];

@@ -29,6 +29,14 @@ Lee la tabla de control en **Supabase** (esquema `pamex`) y permite **aprobar** 
 
 ## Planificación (motor de despachos)
 
+| Acción | lector | operador | admin |
+|---|---|---|---|
+| Ver el plan, las hojas de ruta y la Bitácora | Sí | Sí | Sí |
+| Cupos, motor, imprevistos, mover camiones, confirmar, hojas de ruta | No | Sí | Sí |
+| Cambiar Ajustes (reglas, tarifas, transportistas) y dar acceso a usuarios | No | No | Sí |
+
+Estos permisos son propios de Planificación (`pamex.desp_usuario`) y no tienen que ver con los de Operación (`pamex.usuarios_modulo`): cada módulo da y quita los suyos. Los de Planificación se dan en Ajustes → Usuarios y cada cambio queda en la Bitácora.
+
 Arma el plan de despachos por día y camión (HUB Escuintla, Toto y entregas directas), de lunes a sábado, con reglas visibles: clases BOOKING > URGENTE > REPEDIDO > MUDANZA (un urgente se respeta aunque sea descontinuado; en lo no urgente, LINEA y ALINEA van antes que DESCONTINUADO; una tarima con 7 días de despacho esperando sube después de los urgentes), 23,500 kg estrictos por camión (las 21 tarimas son tope blando: para no dejar hueco manda el peso), un camión nunca mezcla destinos e imprevistos que bajan lo mínimo de menor clase. Una persona siempre confirma el plan.
 
 - **Cupo**: un número de plataformas por día para toda la operación (meta 15, incluye entregas directas; cada ajuste lleva causa) y un tope semanal de seis días. Con la mudanza encendida la meta es 20 y el tope 120: de 12 a 15 son de prioridades (todo lo que no es mudanza) y el resto de mudanza: las prioridades nunca pasan de 15, la mudanza toma además lo que las prioridades no llenan y va en cuadros aparte (M1, M2…). El motor reparte las plataformas del día entre destinos por prioridad.
@@ -36,7 +44,7 @@ Arma el plan de despachos por día y camión (HUB Escuintla, Toto y entregas dir
 - **Tarifas**: catálogo con vigencia e interruptor activo (flete por destino y transportista, custodio, despacho por marca, declaración por CP, tipo de cambio). Una tarifa nueva es una fila nueva; cada plan guarda las tarifas con las que se costeó.
 
 - **Motor** (`motor/`): Python + pandas, determinístico y puro (entra tarimas + parámetros, sale plan + KPIs + log).
-- **`/api/planificar`** (`api/planificar.py`): función Python en Vercel. No lee ni escribe la base y no usa secretos; solo atiende a usuarios con sesión y rol en el módulo (lo valida con `pamex.rol_actual()` y el token del usuario). La página guarda el resultado con las funciones `pamex.desp_*`.
+- **`/api/planificar`** (`api/planificar.py`): función Python en Vercel. No lee ni escribe la base y no usa secretos; solo atiende a usuarios con sesión y rol en el módulo (lo valida con `pamex.desp_rol_actual()` y el token del usuario). La página guarda el resultado con las funciones `pamex.desp_*`.
 - **Base**: `Supabase/07_planificacion_despachos.sql` crea `desp_tarima`, `desp_cupo`, `desp_config`, `desp_tarifa`, `desp_transportista`, `desp_plan` (versionado: borrador → confirmado / descartado), `desp_plan_tarima`, `desp_pedido`, `desp_unidad`, `desp_disponibilidad`, `desp_peso` y `desp_evento`, con RLS y funciones que validan el rol. Los montos de tarifas y los transportistas se cargan en Ajustes (no van en el repositorio).
 - **Tarimas**: salen del **repedido** de Resurtido (una por pallet), desde el correo o subiendo el Excel. Es la fuente con la que se lanza. Las **órdenes abiertas del BI** (`motor/backlog.py`) ya se pueden cargar para el HUB y Totonicapán, y solo cubren lo que el Excel no trajo; más adelante lo van a reemplazar. El **consolidado de booking** entra solo del correo cuando trae la tabla con SKU (`motor/booking.py`); el resto del booking y las directas se cargan con CSV (todo en Entradas; la mudanza también, si está encendida). El peso del repedido falla en algunos SKU, así que manda el kg por caja aprendido de los armados (`desp_peso`) y la pantalla dice cuáles siguen sin confirmar.
 - **Flota disponible**: la registra una persona por transportista y día (`desp_disponibilidad`); manda sobre el tope normal y 0 significa que ese día no carga. Las unidades confirmadas (piloto, cabezal, TC) se leen del correo, de texto pegado o de un Excel, también cuando cancelan una.
@@ -47,6 +55,7 @@ Arma el plan de despachos por día y camión (HUB Escuintla, Toto y entregas dir
 - **Semana empezada**: el motor planifica desde el primer día que todavía se puede mover. Un día se cierra a las 4 pm del anterior (se costea), y hoy solo cuenta si un plan hecho antes de su cierre ya le había puesto camiones. Una semana terminada se arma completa.
 - **Se ve antes de guardar**: al cerrar un día o cambiar su cupo, el motor reacomoda la semana y enseña cómo queda (`servicio.reacomodar`); los camiones con factura, los que ya salieron y los días ya costeados no se tocan. Los que cambian salen en celeste con lo que les cambió («mar 5 → mié 6», «entran 2»); lo mismo al meter un imprevisto, mover un camión o correr el motor. Si el plan estaba confirmado, sigue vigente hasta confirmar el borrador nuevo.
 - **Procesos puntuales**: lo que no pasa siempre (una factura anulada, un imprevisto, un armado corregido), con lo que hace la app, lo que le toca a una persona y dónde queda el rastro: [docs/procesos_puntuales.md](docs/procesos_puntuales.md).
+- **Versión 2.0 (propuesta, sin construir)**: lo que la hoja de ruta todavía resuelve solo por correo (carta porte y manifiesto, aduana, custodia, descarga y llegada) y en qué orden conviene hacerlo: [docs/version_2.md](docs/version_2.md).
 - **En esta computadora**: `PlanificacionLocal.cmd` abre todo con base propia, carpeta de entradas y el motor automático. Ver [docs/local.md](docs/local.md).
 
 Pruebas y prueba local:
@@ -62,9 +71,9 @@ La regresión S49 (`tests/test_regresion_s49.py`) usa los armados y repedidos re
 ## Seguridad
 
 - La página usa **solo la clave publishable** de Supabase (`public/config.js`), que es pública por diseño. **Nunca** se pone la `service_role` ni una `sb_secret_`.
-- Sin sesión de un usuario con rol en `pamex.usuarios_modulo`, la RLS no devuelve datos.
+- Sin sesión de un usuario con rol en `pamex.usuarios_modulo` (Operación) o `pamex.desp_usuario` (Planificación), la RLS no devuelve los datos de ese módulo.
 - Aprobar y eliminar los valida la **base de datos** (rol, estado 1, sin errores, sin documentos). Los botones solo son una ayuda.
-- Seis endpoints de servidor. Tres piden sesión y rol y no escriben en la base: `/api/planificar` (motor, sin secretos), `/api/correo` y `/api/vobo` (solo aprobador y admin; sus credenciales de Graph viven en variables de Vercel). Otro, `/api/lectura`, lo llama Supabase cada 30 minutos con una clave propia y solo puede dejar propuestas en `pamex.desp_lectura`; una persona las confirma. `/api/motor` también tiene clave propia: solo lee lo que el motor necesita y guarda su borrador; no confirma planes ni toca uno ajustado a mano. `/api/buzon` usa esa misma clave y solo puede llamar una lista cerrada de funciones de carga (`Supabase/19_buzon_nube.sql`). El kanban no dispara al robot; el robot se programa en el Orchestrator.
+- Seis endpoints de servidor. Tres piden sesión y rol y no escriben en la base: `/api/planificar` (motor, sin secretos), `/api/correo` y `/api/vobo` (operador y admin de Planificación; sus credenciales de Graph viven en variables de Vercel). Otro, `/api/lectura`, lo llama Supabase cada 30 minutos con una clave propia y solo puede dejar propuestas en `pamex.desp_lectura`; una persona las confirma. `/api/motor` también tiene clave propia: solo lee lo que el motor necesita y guarda su borrador; no confirma planes ni toca uno ajustado a mano. `/api/buzon` usa esa misma clave y solo puede llamar una lista cerrada de funciones de carga (`Supabase/19_buzon_nube.sql`). El kanban no dispara al robot; el robot se programa en el Orchestrator.
 - Encabezados de seguridad y CSP en `vercel.json`.
 - Todo texto que viene de la base se escapa antes de mostrarse.
 
@@ -98,6 +107,7 @@ api/lectura.py         función Python en Vercel: lectura automática del buzón
 api/buzon.py           función Python en Vercel: carga sola lo que llega al buzón, con el mismo lector que la computadora
 api/motor.py           función Python en Vercel: el motor automático, sin nadie conectado
 docs/publicar.md       pasos para publicar y qué falta
+docs/version_2.md      cambios propuestos para la versión 2.0
 docs/conexion_graph.md permisos y variables para conectar el buzón
 motor/                 motor de despachos (motor.py, servicio.py, kpis.py, flota.py, graph.py, correo.py, unidades.py, lectores de armados, repedido y órdenes abiertas del BI)
 Supabase/07_planificacion_despachos.sql tablas y funciones de Planificación
@@ -113,6 +123,7 @@ Supabase/17_liga_facturas.sql liga cada factura al camión del plan por lo que l
 Supabase/18_motor_automatico.sql el motor corre solo en la nube (clave y reloj)
 Supabase/19_buzon_nube.sql el buzón se carga solo en la nube (memoria, lista cerrada y reloj)
 Supabase/20_bitacora.sql cada cambio queda registrado con lo que había antes
+Supabase/21_permisos.sql usuarios y roles propios de Planificación, aparte de los de Operación
 PlanificacionLocal.cmd abre Planificación en esta computadora (docs/local.md)
 tests/                 pruebas del motor, de la API, de las reglas del 14/12 y regresión S49
 tools/                 servidor local y base simulada para probar

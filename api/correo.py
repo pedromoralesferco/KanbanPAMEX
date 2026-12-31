@@ -1,7 +1,7 @@
 """Función de Vercel: POST /api/correo
 
 Convierte correos, archivos o texto pegado en PROPUESTAS (tarimas, unidades, estatus). No guarda nada: la página las
-muestra, una persona las confirma y se guardan con su sesión. Solo aprobador o admin. Nunca devuelve el correo crudo.
+muestra, una persona las confirma y se guardan con su sesión. Solo operador o admin. Nunca devuelve el correo crudo.
 
 Cuerpo: {"accion": ...}
   estado                                            → {"configurado": bool}
@@ -23,7 +23,7 @@ from http.server import BaseHTTPRequestHandler
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from motor import correo, graph, unidades  # noqa: E402
-from motor.web import leer_cuerpo, responder, rol_del_usuario  # noqa: E402
+from motor.web import PLANIFICAN, leer_cuerpo, responder, rol_del_usuario  # noqa: E402
 
 MAX_BYTES = 4 * 1024 * 1024
 MAX_TEXTO = 50_000
@@ -106,8 +106,8 @@ class handler(BaseHTTPRequestHandler):
         auth = self.headers.get("Authorization", "")
         if not auth.startswith("Bearer "):
             return self._responder(401, {"error": "Inicie sesión."})
-        if rol_del_usuario(auth[7:]) not in ("aprobador", "admin"):
-            return self._responder(403, {"error": "Solo aprobador o administrador puede leer correos y cargar datos."})
+        if rol_del_usuario(auth[7:]) not in PLANIFICAN:
+            return self._responder(403, {"error": "Solo operador o administrador puede leer correos y cargar datos."})
         if cuerpo is None:
             return self._responder(413, {"error": "Archivo vacío o demasiado grande (máximo 3 MB)."})
         try:

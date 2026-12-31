@@ -336,7 +336,7 @@ def test_enlace_de_solo_lectura(local):
         for r in ("/rest/v1/rpc/desp_descartar_plan", "/rest/v1/rpc/desp_guardar_config", "/api/planificar"):      # aunque mande la sesión de administrador
             assert pedir(r, k, "POST", json.dumps({"p_plan_id": pid, "p_nota": None}), Authorization="Bearer local-admin")[0] == 403
         assert len(b.leer("desp_plan")) == antes and b.leer("desp_plan", id=f"eq.{pid}")[0]["estado"] == "confirmado"
-        assert pedir("/rest/v1/rpc/rol_actual", k, "POST", "{}")[1] == '"lector"'
+        assert pedir("/rest/v1/rpc/desp_rol_actual", k, "POST", "{}")[1] == '"lector"'
         c.prender()                                                                # enlace nuevo: el anterior muere
         assert c.clave != k and pedir("/planificacion.html", k)[0] == 403
         otra = Compartir(str(t / "compartir.json"), 3094, PUERTO, "127.0.0.1")       # al reabrir sigue compartido con el mismo enlace

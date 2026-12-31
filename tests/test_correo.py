@@ -233,7 +233,7 @@ def test_disponibilidad_invalida():
 def api(monkeypatch):
     for v in graph.VARIABLES:
         monkeypatch.delenv(v, raising=False)
-    monkeypatch.setattr(A, "rol_del_usuario", lambda t: {"bueno": "aprobador", "lector": "lector"}.get(t))
+    monkeypatch.setattr(A, "rol_del_usuario", lambda t: {"bueno": "operador", "lector": "lector"}.get(t))
     s = HTTPServer(("127.0.0.1", 0), A.handler)
     threading.Thread(target=s.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{s.server_port}"

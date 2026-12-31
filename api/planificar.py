@@ -2,7 +2,7 @@
 
 Corre el motor de despachos. Es pura: no lee ni escribe la base y no usa secretos.
 Solo atiende a usuarios con sesión de Supabase y rol en el módulo PAMEX: valida el token llamando a
-pamex.rol_actual() con la clave publishable (pública) y el JWT del usuario.
+pamex.desp_rol_actual() con la clave publishable (pública) y el JWT del usuario.
 
 Cuerpo: {"accion": "planificar" | "imprevisto" | "reacomodar", ...payload de motor.servicio}
 Respuesta: {"plan": [...], "camiones": [...], "kpis": {...}, "log": [...]} o {"error": "..."}

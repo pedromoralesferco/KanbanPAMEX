@@ -243,7 +243,7 @@ class _Manejador(BaseHTTPRequestHandler):
     do_HEAD = do_GET
 
     def do_POST(self):
-        if self._entro() and self.path == "/rest/v1/rpc/rol_actual":      # lo único que se puede llamar: saber que es lector
+        if self._entro() and self.path == "/rest/v1/rpc/desp_rol_actual":      # lo único que se puede llamar: saber que es lector
             return self._responder(200, '"lector"')
         self.close_connection = True
         return self._responder(403, {"code": "42501", "message": "permission denied"})

@@ -13,7 +13,7 @@ from tests.test_motor import DIAS, tarima
 
 @pytest.fixture()
 def servidor(monkeypatch):
-    monkeypatch.setattr(F, "rol_del_usuario", lambda tok: "aprobador" if tok == "bueno" else None)
+    monkeypatch.setattr(F, "rol_del_usuario", lambda tok: "operador" if tok == "bueno" else None)
     s = HTTPServer(("127.0.0.1", 0), F.handler)
     threading.Thread(target=s.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{s.server_port}"

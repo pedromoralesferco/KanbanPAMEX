@@ -4,9 +4,10 @@
 // Se carga antes de planificacion.js (usa P, $, esc, num y sb cuando ya existen).
 'use strict';
 
-const AJ = { tr: {}, re: {}, cus: null, ab: null, f: null, agrega: false, nuevo: '', motivo: '', msj: null, antes: null, ocupado: null, correr: false };
+const AJ = { tr: {}, re: {}, cus: null, ab: null, f: null, agrega: false, nuevo: '', motivo: '', msj: null, antes: null, ocupado: null, correr: false,
+  us: null, usMal: '', ur: null, rol: '' };       // cuentas y su rol en Planificación; la que está abierta y el rol elegido
 const hayAjustes = () => cambiosAjustes().length > 0;
-const ajustesOcupado = () => !!(AJ.ocupado || AJ.ab || AJ.agrega || AJ.antes || Object.keys(AJ.re).length || Object.keys(AJ.tr).length || AJ.cus);      // no refrescar sola
+const ajustesOcupado = () => !!(AJ.ocupado || AJ.ab || AJ.ur || AJ.agrega || AJ.antes || Object.keys(AJ.re).length || Object.keys(AJ.tr).length || AJ.cus);      // no refrescar sola
 const REGLAS = [                                        // [parámetro, nombre, aclaración, vacío = qué significa ('b' = interruptor)]
   ['Cada camión', [['peso_max_kg', 'Peso bruto máximo', 'En kg'], ['tolerancia_kg', 'Tolerancia sobre el peso', 'En kg'], ['tarimas_max', 'Tarimas'], ['tarimas_blando', 'Pasar de ese número si sobra peso', '', 'b'],
     ['permitir_mezcla', 'Mezclar marcas para llenarlo', '', 'b'], ['max_marcas', 'Máximo de marcas', '', 'Sin tope']]],
@@ -64,7 +65,7 @@ function cambiosAjustes() {
   if (AJ.cus && AJ.cus !== ((custodioHoy() || {}).proveedor || '')) out.push('Custodio: ' + AJ.cus);
   return out;
 }
-function limpiarAjustes() { Object.assign(AJ, { tr: {}, re: {}, cus: null, ab: null, f: null, agrega: false, nuevo: '', motivo: '', antes: null }); }
+function limpiarAjustes() { Object.assign(AJ, { tr: {}, re: {}, cus: null, ab: null, ur: null, f: null, agrega: false, nuevo: '', motivo: '', antes: null }); }
 
 // ---------------------------------------------------------------- pantalla
 const interruptor = (on, que, dato, dice) => '<button type="button" class="aj-switch" role="switch" aria-checked="' + !!on + '" aria-label="' + esc(dice) + '" data-aj="' + que + '" data-id="' + esc(dato) + '" data-foco="aj-' + que + '-' + esc(dato) + '"' + (esAdmin() ? '' : ' disabled') + '><span></span></button>';
@@ -84,7 +85,7 @@ function pintarConfig() {                               // la llama cargarSemana
     '<div>' + interruptor(t.activo, 'activo', t.nombre, t.nombre + ' recibe camiones') + '</div></div>' + (ab[0] === 'flete' && ab[2] === t.nombre && DESTINOS.indexOf(ab[1]) >= 0 ? formTarifa(t) : '') + '</div>').join('');
   $('aj-datos').innerHTML = '<section aria-labelledby="aj-t1"><div class="aj-titulo"><h2 id="aj-t1">Transportistas y fletes</h2><span>El motor toma primero el flete más bajo, hasta su tope del día</span></div><div class="hr-tabla"><div class="aj-cuadro"><div class="aj-fila aj-cab"><span>Transportista</span><span>Camiones por día</span><span>Flete a HUB</span><span>Flete a TOTO</span><span>Activo</span></div>' +
     (filas || '<p class="hr-vacio">Sin transportistas: todos los camiones quedan por asignar.</p>') + (!esAdmin() ? '' : '<div class="aj-agrega">' + (AJ.agrega ? '<input type="text" id="aj-nuevo" data-foco="aj-nuevo" maxlength="40" placeholder="Nombre" aria-label="Nombre del transportista" value="' + esc(AJ.nuevo) + '"><button type="button" class="btn" data-aj="crear">Agregar</button><button type="button" class="btn btn-sutil" data-aj="agregar">Cancelar</button>'
-      : '<button type="button" class="sm-texto" data-aj="agregar" data-foco="aj-agregar">Agregar transportista</button>') + '</div>') + '</div></div></section>' + costosHtml(ab, dis);
+      : '<button type="button" class="sm-texto" data-aj="agregar" data-foco="aj-agregar">Agregar transportista</button>') + '</div>') + '</div></div></section>' + costosHtml(ab, dis) + usuariosHtml();
   $('aj-reglas').innerHTML = '<div class="sm-fijo"><div class="sm-panel-cab"><h2>Reglas del motor</h2></div>' + REGLAS.map(([titulo, rs]) => '<div class="aj-reglas"><h3>' + titulo + '</h3>' + rs.concat(titulo === 'Mudanza' && reglaVista('mudanza_activa') ? REGLAS_MUDANZA : []).map(filaRegla).join('') + '</div>').join('') + '</div>';
   conectarAjustes(); pintarPieAjustes();
   if (foco) { const e = [...$('vista-config').querySelectorAll('[data-foco]')].find(x => x.dataset.foco === foco); if (e) e.focus({ preventScroll: true }); }
@@ -139,6 +140,10 @@ function conectarAjustes() {
     else if (que === 'guardar-tarifa') guardarTarifa();
     else if (que === 'agregar') { AJ.agrega = !AJ.agrega; AJ.nuevo = ''; pintarConfig(); if (AJ.agrega) $('aj-nuevo').focus(); }
     else if (que === 'crear') crearTransportista();
+    else if (que === 'rol') abrirRol(AJ.ur === id ? null : id);
+    else if (que === 'elegir-rol') { AJ.rol = id; pintarConfig(); }
+    else if (que === 'guardar-rol') ponerRol(AJ.ur, AJ.rol);
+    else if (que === 'quitar-rol') ponerRol(id, null);
   }));
   v.querySelectorAll('[data-tf]').forEach(i => i.addEventListener('input', () => { AJ.f[i.dataset.tf] = i.value; }));
   v.querySelectorAll('.aj-form input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') guardarTarifa(); else if (e.key === 'Escape') abrirTarifa(null); }));
@@ -149,8 +154,40 @@ function conectarAjustes() {
   }));
 }
 function abrirTarifa(k) {
-  const v = k ? tarifaHoy(k) || tarifasDe(k)[0] : null; AJ.ab = k; AJ.f = k ? { monto: '', desde: hoyIso(), fuente: '', moneda: v ? v.moneda : 'GTQ', proveedor: v ? v.proveedor : '', destino: '', transportista: '' } : null; AJ.msj = null; pintarConfig();
+  const v = k ? tarifaHoy(k) || tarifasDe(k)[0] : null; AJ.ur = null; AJ.ab = k; AJ.f = k ? { monto: '', desde: hoyIso(), fuente: '', moneda: v ? v.moneda : 'GTQ', proveedor: v ? v.proveedor : '', destino: '', transportista: '' } : null; AJ.msj = null; pintarConfig();
   if (k) { const i = document.querySelector('.aj-form input'); if (i) i.focus(); }
+}
+
+// ---------------------------------------------------------------- usuarios: permisos propios de Planificación (los de Operación van aparte)
+const ROLES_PLAN = [['lector', 'Lector', 'Solo ve', 've el plan, las hojas de ruta y la Bitácora. No cambia nada.'],
+  ['operador', 'Operador', 'Trabaja el plan, sin cambiar Ajustes', 'corre el motor, cambia cupos, mueve camiones, confirma y lleva las hojas de ruta. No cambia Ajustes.'],
+  ['admin', 'Administrador', 'También cambia Ajustes y usuarios', 'todo lo del operador; además cambia Ajustes y decide quién entra.']];
+const nombreRol = r => (ROLES_PLAN.find(x => x[0] === r) || [r, String(r)])[1].toLowerCase();
+async function leerUsuarios() { try { AJ.us = await mandar('desp_usuarios', {}); AJ.usMal = ''; } catch (e) { AJ.usMal = Pamex.error(e); } }
+async function verUsuarios() { if (!esAdmin()) return; await leerUsuarios(); if (!AJ.ab && !AJ.agrega && !AJ.ocupado) pintarConfig(); }      // no se pierde lo que se está escribiendo
+function usuariosHtml() {
+  if (!esAdmin()) return '';
+  const filas = (AJ.us || []).map(u => {
+    const r = ROLES_PLAN.find(x => x[0] === u.rol); const ab = AJ.ur === u.correo; const c = esc(u.correo); const b = (que, txt) => '<button type="button" class="sm-texto" data-aj="' + que + '" data-id="' + c + '" data-foco="aj-' + que + '-' + c + '" aria-label="' + txt + ' a ' + c + '">' + txt + '</button>';
+    return '<div class="aj-tr"><div class="aj-costo aj-usuario"><b>' + c + '</b><div class="aj-celda' + (ab ? ' aj-abierta' : '') + '"><button type="button" data-aj="rol" data-id="' + c + '" data-foco="aj-celda-' + c + '" aria-expanded="' + ab + '"' + (u.yo ? ' disabled' : '') + '><span class="' + (r ? '' : 'aj-gris') + '"><b>' + (r ? r[1] : 'Sin rol') + '</b><small>' + (r ? r[2] : 'Todavía no puede entrar') + '</small></span></button></div>' +
+      '<span>' + (r ? 'desde el ' + fechaCorta(horaGT(u.desde)) : '') + '</span><div>' + (u.yo ? '<span class="aj-gris">Usted</span>' : r ? b('quitar-rol', 'Quitar acceso') : b('rol', 'Dar rol')) + '</div></div>' + (ab ? formRol(u) : '') + '</div>';
+  }).join('');
+  return '<section aria-labelledby="aj-t3"><div class="aj-titulo"><h2 id="aj-t3">Usuarios</h2><span>Quién entra a Planificación. Operación lleva sus permisos aparte</span></div><div class="hr-tabla"><div class="aj-cuadro"><div class="aj-costo aj-usuario aj-cab"><span>Correo</span><span>Rol</span><span>Asignado</span><span></span></div>' +
+    (filas || '<p class="hr-vacio">' + (AJ.usMal ? 'No se pudo leer la lista. ' + esc(AJ.usMal) : 'Leyendo las cuentas…') + '</p>') + '</div></div></section>';
+}
+function formRol(u) {
+  return '<div class="aj-form"><p><b>Rol de ' + esc(u.correo) + '</b> ' + (u.rol ? 'Vale desde que lo guarde.' : 'Entra a Planificación en cuanto lo guarde.') + '</p><div class="aj-campos"><div class="sm-segmento" role="group" aria-label="Rol">' + ROLES_PLAN.map(([k, n]) => '<button type="button" data-aj="elegir-rol" data-id="' + k + '" data-foco="aj-elegir-' + k + '" aria-pressed="' + (AJ.rol === k) + '">' + n + '</button>').join('') + '</div>' +
+    '<button type="button" class="btn" data-aj="guardar-rol"' + (AJ.rol && AJ.rol !== u.rol ? '' : ' disabled') + '>Guardar rol</button><button type="button" class="btn btn-sutil" data-aj="rol" data-id="' + esc(u.correo) + '">Cerrar</button></div>' + ROLES_PLAN.filter(x => x[0] === AJ.rol).map(x => '<p>' + x[1] + ': ' + x[3] + '</p>').join('') + '</div>';
+}
+function abrirRol(correo) {
+  const u = (AJ.us || []).find(x => x.correo === correo); Object.assign(AJ, { ur: correo, rol: u ? u.rol || 'operador' : '', ab: null, f: null, msj: null }); pintarConfig();
+}
+async function ponerRol(correo, rol) {                   // rol nulo = quitar el acceso
+  const antes = ((AJ.us || []).find(x => x.correo === correo) || {}).rol || null; const poner = async r => { await mandar('desp_asignar_rol', { p_email: correo, p_rol: r }); await leerUsuarios(); cargarBitacora(); };
+  await hacerEnAjustes('Guardando…', async () => {
+    await poner(rol); AJ.ur = null; AJ.correr = false; AJ.antes = () => poner(antes);
+    decirAjustes(rol ? correo + (antes ? ' ahora es ' : ' ya entra a Planificación como ') + nombreRol(rol) + '.' : correo + ' ya no entra a Planificación.');
+  });
 }
 
 // ---------------------------------------------------------------- guardar

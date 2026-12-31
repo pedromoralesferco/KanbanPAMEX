@@ -15,7 +15,7 @@ begin;
 alter table pamex.desp_evento drop constraint if exists desp_evento_tipo_check;
 alter table pamex.desp_evento add constraint desp_evento_tipo_check check (tipo in ('anulacion','corrida','imprevisto','ajuste_manual','confirmacion',
   'descarte','carga','cupo','config','tarifa','transportista','pedido','unidad','disponibilidad','pesos','escenario','escenarios','documentos',
-  'salida','vobo','prioridad'));
+  'salida','vobo','prioridad','rol'));
 
 create table if not exists pamex.desp_vobo (
   fecha           date not null,                       -- día de carga en México

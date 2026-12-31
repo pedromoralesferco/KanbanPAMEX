@@ -22,13 +22,13 @@
   <main class="angosto">
     <h1>Menú principal</h1>
     <p class="nota">Elija el módulo con el que va a trabajar.</p>
-    <div class="menu-opciones">
-      <a class="menu-opcion" href="planificacion.html">
+    <div class="menu-opciones" hidden>
+      <a class="menu-opcion" href="planificacion.html" data-modulo="planificacion">
         <span class="menu-icono" aria-hidden="true">📅</span>
         <span class="menu-titulo">Planificación</span>
         <span class="menu-desc">Planificación del proceso PAMEX.</span>
       </a>
-      <a class="menu-opcion" href="kanban.html">
+      <a class="menu-opcion" href="kanban.html" data-modulo="operacion">
         <span class="menu-icono" aria-hidden="true">⚙️</span>
         <span class="menu-titulo">Operación</span>
         <span class="menu-desc">Tablero de lotes, cargas de plantilla, saldos OV / OFC y usuarios.</span>
@@ -39,6 +39,6 @@
   <script src="supabase.min.js"></script>
   <script src="config.js"></script>
   <script src="comun.js"></script>
-  <script>Pamex.exigirAcceso();</script>
+  <script>Pamex.menu();</script>
 </body>
 </html>
