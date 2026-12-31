@@ -45,7 +45,7 @@ const $ = id => document.getElementById(id);
 const esc = Pamex.esc;
 const num = (v, d) => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? '' :
   Number(v).toLocaleString('es-GT', { maximumFractionDigits: d === undefined ? 0 : d });
-const escribe = () => Pamex.puedeAprobar();
+const escribe = () => Pamex.rol === 'operador' || esAdmin();
 const esAdmin = () => Pamex.rol === 'admin';
 
 // ---------------------------------------------------------------- fechas
@@ -457,12 +457,13 @@ function cambiarVista(v) {
   ['plan', 'hojas', 'entradas', 'bitacora', 'config'].forEach(x => { $('vista-' + x).hidden = x !== v; });
   $(v === 'plan' ? 'sem-plan' : 'cabeza-otras').prepend($('sem-cabeza'));      // la semana elegida es la misma en todas las vistas
   $('sem-leyenda').hidden = v !== 'plan'; $('sem-cabeza').hidden = v === 'config'; document.body.dataset.vista = v;
+  if (v === 'config') verUsuarios();
   try { localStorage.setItem('pamex_vista', v); } catch (e) { /* sin almacenamiento */ }
 }
 
 // ---------------------------------------------------------------- inicio
 (async function () {
-  const rol = await Pamex.exigirAcceso();
+  const rol = await Pamex.exigirAcceso(null, 'planificacion');
   if (!rol) return;
   if (window.PAMEX_INVITADO) return iniciarInvitado();        // el enlace compartido: solo el plan confirmado (planificacion_invitado.js)
   document.querySelectorAll('.solo-escribe').forEach(e => { e.hidden = !escribe(); });

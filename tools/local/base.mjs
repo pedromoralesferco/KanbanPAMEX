@@ -12,13 +12,15 @@ import { fileURLToPath } from 'node:url';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(AQUI, '..', '..');
-const SCRIPTS = ['07_planificacion_despachos.sql', '09_lectura_automatica.sql', '10_escenarios.sql', '11_lotes.sql', '12_salidas.sql', '13_vobo.sql', '14_facturas.sql', '15_prioridad.sql', '16_semana.sql', '17_liga_facturas.sql', '18_motor_automatico.sql', '19_buzon_nube.sql', '20_bitacora.sql'];   // en el orden de Supabase
+const SCRIPTS = ['07_planificacion_despachos.sql', '09_lectura_automatica.sql', '10_escenarios.sql', '11_lotes.sql', '12_salidas.sql', '13_vobo.sql', '14_facturas.sql', '15_prioridad.sql', '16_semana.sql', '17_liga_facturas.sql', '18_motor_automatico.sql', '19_buzon_nube.sql', '20_bitacora.sql', '21_permisos.sql'];   // en el orden de Supabase
 const MAX_FILAS = 1000;                      // como PostgREST: la página pide de mil en mil
 const RESPALDOS = 7;
+const ID = n => '00000000-0000-0000-0000-' + String(n).padStart(12, '0');
 const SESIONES = {                           // token → sesión. Con "local-lector" se prueba la pantalla sin permisos
-  'local-admin': { rol: 'admin' }, 'local-aprobador': { rol: 'aprobador' }, 'local-lector': { rol: 'lector' },
-  'local-sistema': { rol: 'admin', origen: 'sistema', email: 'sistema@pamex', sub: '00000000-0000-0000-0000-000000000002' }   // el Corredor: no es una persona
-};
+  'local-admin': { rol: 'admin' }, 'local-operador': { sub: ID(11), email: 'operador@pamex' }, 'local-lector': { sub: ID(12), email: 'lector@pamex' },
+  'local-sistema': { rol: 'admin', origen: 'sistema', email: 'sistema@pamex' }   // el Corredor: no es una persona
+};                                           // «rol» es el de Operación; el de Planificación sale de pamex.desp_usuario, como en Supabase
+const CUENTAS = [[ID(1), 'local@pamex', 'admin'], [ID(11), 'operador@pamex', 'operador'], [ID(12), 'lector@pamex', 'lector'], [ID(13), 'nuevo@pamex', null]];
 const IDENT = /^[a-z_][a-z0-9_]*$/;
 const OPS = { eq: '=', neq: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' };
 
@@ -45,9 +47,16 @@ async function preparar(a) {
   const db = await PGlite.create(a.datos, a.restaurar ? { loadDataDir: new Blob([fs.readFileSync(a.restaurar)]) } : {});
   const hay = async t => (await db.query('select to_regclass($1) is not null as si', [t])).rows[0].si;
   if (!(await hay('vault.secrets'))) await db.exec(fs.readFileSync(path.join(AQUI, 'supabase_minimo.sql'), 'utf8'));
+  await db.exec('create table if not exists auth.users (id uuid primary key, email text)');
+  for (const [id, email] of CUENTAS) await db.query('insert into auth.users values ($1, $2) on conflict do nothing', [id, email]);
   for (const s of SCRIPTS) {                 // todos se pueden repetir: así la base local toma los cambios de los scripts
     const sql = fs.readFileSync(path.join(REPO, 'Supabase', s), 'utf8').replace(/create extension[^;]+;/g, '');
     try { await db.exec(sql); } catch (e) { throw new Error(s + ': ' + e.message); }
+  }
+  if (!(await db.query('select 1 from pamex.desp_usuario limit 1')).rows.length) {      // la primera vez, sin dejarlo en la bitácora
+    await db.exec('set session_replication_role = replica');
+    for (const [id, , rol] of CUENTAS) if (rol) await db.query('insert into pamex.desp_usuario (user_id, rol) values ($1, $2)', [id, rol]);
+    await db.exec('set session_replication_role = default');
   }
   const vacia = !(await db.query('select 1 from pamex.desp_tarifa limit 1')).rows.length;
   if (vacia) for (const f of a.inicial) if (fs.existsSync(f)) await db.exec(fs.readFileSync(f, 'utf8'));
@@ -141,7 +150,7 @@ function servir(db, firmas, a) {
       if (esquema !== 'pamex' && esquema !== 'public') throw new ErrorHttp(406, 'PGRST106', 'Invalid schema: ' + esquema);
       if (!m[1] && req.method !== 'GET') throw new ErrorHttp(405, 'PGRST000', 'Las tablas solo se escriben con las funciones pamex.desp_*');
       const r = await db.transaction(async tx => {
-        const claims = s ? { sub: s.sub || '00000000-0000-0000-0000-000000000001', email: s.email || 'local@pamex', rol: s.rol, ...(s.origen ? { origen: s.origen } : {}) } : {};
+        const claims = s ? { sub: s.sub || ID(1), email: s.email || 'local@pamex', rol: s.rol, ...(s.origen ? { origen: s.origen } : {}) } : {};
         await tx.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(claims)]);
         await tx.exec('set local role ' + (s ? 'authenticated' : 'anon'));
         return m[1] ? llamar(tx, firmas, esquema, m[2], cuerpo) : leer(tx, esquema, m[2], u.searchParams);

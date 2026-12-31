@@ -38,7 +38,7 @@ create index if not exists desp_evento_usuario on pamex.desp_evento (id desc) wh
 alter table pamex.desp_evento drop constraint if exists desp_evento_tipo_check;
 alter table pamex.desp_evento add constraint desp_evento_tipo_check check (tipo in ('anulacion','corrida','imprevisto','ajuste_manual','confirmacion',
   'descarte','carga','cupo','config','tarifa','transportista','pedido','unidad','disponibilidad','pesos','escenario','escenarios','documentos',
-  'salida','vobo','prioridad'));
+  'salida','vobo','prioridad','rol'));
 
 -- ---------------------------------------------------------------- prioridad
 create table if not exists pamex.desp_prioridad (

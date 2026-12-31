@@ -46,7 +46,7 @@ La página y el corredor usan la misma forma de consulta que Supabase; solo camb
 - Restaurar: cierre la ventana, renombre la carpeta `base` y corra `PlanificacionLocal.cmd --restaurar datos_privados\respaldos\base_AAAA-MM-DD.tar.gz`.
 - Al crearse, la base toma las tarifas, los transportistas y los pesos de `datos_privados/desp_*_inicial.sql`.
 
-Para ver la pantalla como otro rol: `planificacion.html?rol=lector` (o `aprobador`, `admin`).
+Para ver la pantalla como otro rol: `planificacion.html?rol=lector` (o `operador`, `admin`).
 
 ## Publicarlo
 

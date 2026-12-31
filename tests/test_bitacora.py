@@ -30,8 +30,10 @@ def test_toda_funcion_que_guarda_deja_registro():
                 and re.search(r"(insert into|update|delete from)\s+pamex\.desp_(?!evento)", c, re.I)}
     assert len(escriben) > 20
     sin = {n for n in escriben if not re.search(r"insert into pamex\.desp_evento", fn[n], re.I)}
-    assert sin == {"desp_ligar_imprevisto"}                   # termina un imprevisto que ya quedó registrado al guardar su plan
+    # ligar_imprevisto termina uno que ya quedó registrado al guardar su plan; el rol lo registra el disparador de su tabla, venga de donde venga
+    assert sin == {"desp_ligar_imprevisto", "desp_asignar_rol"}
     todo = "\n".join(open(f, encoding="utf-8").read() for f in glob.glob(os.path.join(SQL, "*.sql")))
+    assert re.search(r"insert into pamex\.desp_evento", fn["tg_desp_usuario"]) and "after insert or update or delete on pamex.desp_usuario for each row execute function pamex.tg_desp_usuario()" in todo
     assert not re.search(r"(delete from|truncate)\s+(table\s+)?pamex\.desp_evento", todo, re.I)          # el registro no se borra
     toca = {os.path.basename(f) for f in glob.glob(os.path.join(SQL, "*.sql")) if re.search(r"update\s+pamex\.desp_evento", open(f, encoding="utf-8").read(), re.I)}
     assert toca <= {"14_facturas.sql", "15_prioridad.sql"}    # solo completan un dato que faltaba (de quién fue el correo, el origen)

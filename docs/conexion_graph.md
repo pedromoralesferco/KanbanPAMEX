@@ -13,7 +13,7 @@ Planificación lee **un solo buzón**, en **solo lectura**. No depende de la com
 - Abre **solo** los que sirven: repedido, estatus y unidades si coinciden remitente **y** asunto (`motor/correo.py`, `clasificar`); y los hilos de cada armado o VOBO, por su asunto («5 LOPEZ HUB LUNES 21-12», «RE: …»), de los que baja el Excel del armado y los PDF de las facturas (`tools/local/outlook.py`). Del consolidado de booking se lee la tabla del correo original (`motor/booking.py`), si el remitente está en `booking`. Lo demás no se abre.
 - Nunca envía, mueve, marca ni borra: el permiso no lo permite y el código solo hace GET.
 - El correo y sus archivos no se guardan; solo los datos interpretados. Para no repetir, `pamex.desp_buzon` recuerda qué correos ya se cargaron. Los teléfonos se descartan. De los pilotos quedan nombre y licencia (los pide la carta porte); las propuestas solo las ven aprobadores y administradores.
-- Las propuestas también se piden al momento, si un aprobador o administrador presiona **Buscar ahora**.
+- Las propuestas también se piden al momento, si un operador o administrador presiona **Buscar ahora**.
 
 ## 1. Registrar la aplicación (Entra)
 

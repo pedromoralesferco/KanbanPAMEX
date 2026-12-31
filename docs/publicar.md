@@ -5,9 +5,9 @@ Todo está preparado en el repositorio, pero **nada de esto se ha ejecutado**: l
 ## 1. Base (Supabase, editor SQL)
 
 1. Respaldo de la base antes de empezar.
-2. Correr en este orden: `07`, `09`, `10`, `11`, `12`, `13`, `14`, `15`, `16`, `17`, `18`, `19` y `20` de la carpeta `Supabase/`. Todos se pueden repetir.
+2. Correr en este orden: `07`, `09`, `10`, `11`, `12`, `13`, `14`, `15`, `16`, `17`, `18`, `19`, `20` y `21` de la carpeta `Supabase/`. Todos se pueden repetir; el `21` siempre al final.
 3. Correr los dos archivos iniciales de `datos_privados/` (transportistas con sus tarifas, y pesos por caja). No van en el repositorio.
-4. Dar rol en `usuarios.html` a quien vaya a entrar: lector (ve), aprobador (corre y confirma) o admin (cambia reglas y tarifas).
+4. Dar rol en Planificación → Ajustes → Usuarios (es aparte del de Operación) a quien vaya a entrar: lector (ve), operador (corre y confirma) o admin (cambia reglas y tarifas).
 
 ## 2. Sitio (Vercel)
 
